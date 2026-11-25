@@ -49,13 +49,13 @@ class UserActivityHistoryTest extends DuskTestCase
         $quizB = $this->quiz('Kuis Excel', $materialB);
         $quizC = $this->quiz('Kuis Tanpa Materi');
 
-        // Kuis A dikerjakan dua kali: hanya percobaan terakhir (nilai 80) yang tampil.
-        $this->attempt($user, $quizA, 20, 1, 4, now()->subDays(5));
+        // Kuis A dikerjakan dua kali: kedua percobaan tampil, terbaru lebih dulu.
+        $firstA = $this->attempt($user, $quizA, 20, 1, 4, now()->subDays(5));
         $latestA = $this->attempt($user, $quizA, 80, 4, 1, now()->subDay());
         $attemptB = $this->attempt($user, $quizB, 60, 3, 2, now()->subDays(2));
         $attemptC = $this->attempt($user, $quizC, 40, 2, 3, now()->subDays(3));
 
-        $this->browse(function (Browser $browser) use ($user, $materialA, $latestA, $attemptB, $attemptC) {
+        $this->browse(function (Browser $browser) use ($user, $materialA, $firstA, $latestA, $attemptB, $attemptC) {
             // Langkah 1: klik menu Aktivitas E-Learning.
             $browser->loginAs($user)
                 ->visit('/profil')
@@ -67,8 +67,9 @@ class UserActivityHistoryTest extends DuskTestCase
             $this->assertSame(['Materi', 'Kuis', 'Nilai', 'Benar/Salah', 'Tanggal selesai'], $this->headers($browser));
 
             $rows = $this->rows($browser);
-            $this->assertCount(3, $rows, 'Setiap kuis hanya tampil satu kali (percobaan terakhir).');
-            $this->assertSame(['Kuis Wawancara', 'Kuis Excel', 'Kuis Tanpa Materi'], array_column($rows, 1));
+            $this->assertCount(4, $rows, 'Semua percobaan kuis tampil.');
+            $this->assertSame(['Kuis Wawancara', 'Kuis Excel', 'Kuis Tanpa Materi', 'Kuis Wawancara'], array_column($rows, 1));
+            $this->assertSame('20', $rows[3][2]);
 
             $this->assertSame(
                 ['Persiapan Wawancara Kerja', 'Kuis Wawancara', '80', '4/1', $this->indoDate($latestA->completed_at)],
@@ -83,6 +84,7 @@ class UserActivityHistoryTest extends DuskTestCase
             $browser->assertAttributeContains("@attempt-row-{$latestA->id} @score-badge", 'class', 'text-bg-success')
                 ->assertAttributeContains("@attempt-row-{$attemptB->id} @score-badge", 'class', 'text-bg-warning')
                 ->assertAttributeContains("@attempt-row-{$attemptC->id} @score-badge", 'class', 'text-bg-danger')
+                ->assertAttributeContains("@attempt-row-{$firstA->id} @score-badge", 'class', 'text-bg-danger')
                 ->shot('Fulca/TC.UserProfile.015-step2');
 
             // Langkah 3: klik judul materi.
@@ -261,9 +263,9 @@ class UserActivityHistoryTest extends DuskTestCase
 
                 $this->assertCount(10, $this->rows($browser), "Halaman {$page} maksimal 10 data.");
                 $browser->assertPresent('.pagination')
-                    ->assertVisible('.d-sm-flex .pagination a[href*="page=2"]')
+                    ->assertVisible('@history-pagination .pagination a[href*="page=2"]')
                     ->shot("Fulca/TC.UserProfile.020-step1-{$page}")
-                    ->clickAndWaitForReload('.d-sm-flex .pagination a[href*="page=2"]')
+                    ->clickAndWaitForReload('@history-pagination .pagination a[href*="page=2"]')
                     ->assertQueryStringHas('page', '2');
 
                 $this->assertCount(2, $this->rows($browser), "Halaman 2 {$page} berisi sisa 2 data.");

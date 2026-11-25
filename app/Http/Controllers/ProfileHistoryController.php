@@ -4,48 +4,62 @@ namespace App\Http\Controllers;
 
 use App\Models\EventRegistration;
 use App\Models\QuizAttempt;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * Riwayat aktivitas user (E-Learning & Kegiatan) dengan pencarian judul.
+ * Data selalu dibatasi ke user yang login.
+ */
 class ProfileHistoryController extends Controller
 {
-    public function learning(): View
+    private const PER_PAGE = 10;
+
+    public function learning(Request $request): View
     {
-        $user = request()->user()->load('profile');
-        $latestCompletedAttempts = DB::table('quiz_attempts')
-            ->select('quiz_id')
-            ->selectRaw('MAX(completed_at) as latest_completed_at')
-            ->where('user_id', $user->id)
-            ->whereNotNull('completed_at')
-            ->groupBy('quiz_id');
-        $latestAttemptIds = DB::table('quiz_attempts')
-            ->joinSub($latestCompletedAttempts, 'latest_completed', function ($join): void {
-                $join->on('quiz_attempts.quiz_id', '=', 'latest_completed.quiz_id')
-                    ->on('quiz_attempts.completed_at', '=', 'latest_completed.latest_completed_at');
-            })
-            ->where('quiz_attempts.user_id', $user->id)
-            ->selectRaw('MAX(quiz_attempts.id)')
-            ->groupBy('quiz_attempts.quiz_id');
+        $user = $request->user()->load('profile');
+        $search = trim((string) $request->query('q', ''));
+        $like = '%'.$this->escapeLike($search).'%';
+
         $attempts = QuizAttempt::query()
             ->with(['quiz.material'])
             ->where('user_id', $user->id)
-            ->whereIn('id', $latestAttemptIds)
+            ->whereNotNull('completed_at')
+            ->when($search !== '', fn (Builder $query) => $query->whereHas('quiz', fn (Builder $quiz) => $quiz
+                ->where('title', 'like', $like)
+                ->orWhereHas('material', fn (Builder $material) => $material->where('title', 'like', $like))))
             ->orderByDesc('completed_at')
             ->orderByDesc('id')
-            ->paginate(10);
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
 
-        return view('profile.history.learning', compact('user', 'attempts'));
+        return view('profile.history.learning', compact('user', 'attempts', 'search'));
     }
 
-    public function events(): View
+    public function events(Request $request): View
     {
-        $user = request()->user()->load('profile');
+        $user = $request->user()->load('profile');
+        $search = trim((string) $request->query('q', ''));
+
         $registrations = EventRegistration::query()
             ->with('event')
             ->where('user_id', $user->id)
+            ->when($search !== '', fn (Builder $query) => $query->whereHas('event', fn (Builder $event) => $event
+                ->where('title', 'like', '%'.$this->escapeLike($search).'%')))
             ->orderByDesc('registered_at')
-            ->paginate(10);
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE)
+            ->withQueryString();
 
-        return view('profile.history.events', compact('user', 'registrations'));
+        return view('profile.history.events', compact('user', 'registrations', 'search'));
+    }
+
+    /**
+     * Agar "%" dan "_" yang diketik user dicari sebagai teks biasa.
+     */
+    private function escapeLike(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
     }
 }

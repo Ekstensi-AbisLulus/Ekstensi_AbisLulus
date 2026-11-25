@@ -106,7 +106,7 @@ class ProfileHistoryTest extends TestCase
             ->assertDontSee('Buka Link');
     }
 
-    public function test_latest_attempt_per_quiz_and_score_badges_are_displayed(): void
+    public function test_all_attempts_are_displayed_newest_first_with_score_badges(): void
     {
         $user = User::factory()->create();
         $quiz = Quiz::factory()->create(['title' => 'Kuis Berulang']);
@@ -125,9 +125,85 @@ class ProfileHistoryTest extends TestCase
         $this->actingAs($user)->get(route('profile.history.elearning'))
             ->assertOk()
             ->assertSee('Kuis Berulang')
-            ->assertSee('class="badge text-bg-success">90</span>', false)
-            ->assertDontSee('class="badge text-bg-danger">40</span>', false)
-            ->assertDontSee('class="badge text-bg-warning">60</span>', false);
+            ->assertSeeInOrder([
+                'class="badge text-bg-success">90</span>',
+                'class="badge text-bg-warning">60</span>',
+                'class="badge text-bg-danger">40</span>',
+            ], false);
+    }
+
+    public function test_unfinished_attempts_are_not_displayed(): void
+    {
+        $user = User::factory()->create();
+        $quiz = Quiz::factory()->create(['title' => 'Kuis Belum Selesai']);
+        QuizAttempt::create([
+            'user_id' => $user->id,
+            'quiz_id' => $quiz->id,
+            'score' => 0,
+            'correct_count' => 0,
+            'incorrect_count' => 0,
+            'started_at' => now(),
+            'completed_at' => null,
+        ]);
+
+        $this->actingAs($user)->get(route('profile.history.elearning'))
+            ->assertOk()
+            ->assertDontSee('Kuis Belum Selesai')
+            ->assertSee('Belum ada riwayat aktivitas');
+    }
+
+    public function test_learning_history_can_be_searched_by_quiz_or_material_title(): void
+    {
+        $user = User::factory()->create();
+        $cv = LearningMaterial::factory()->create(['title' => 'Membuat CV Menarik']);
+        $interview = LearningMaterial::factory()->create(['title' => 'Persiapan Wawancara']);
+        foreach ([[$cv, 'Kuis Dokumen'], [$interview, 'Kuis Interview']] as [$material, $title]) {
+            $quiz = Quiz::factory()->create(['material_id' => $material->id, 'title' => $title]);
+            QuizAttempt::create([
+                'user_id' => $user->id,
+                'quiz_id' => $quiz->id,
+                'score' => 80,
+                'correct_count' => 4,
+                'incorrect_count' => 1,
+                'started_at' => now()->subHour(),
+                'completed_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($user)->get(route('profile.history.elearning', ['q' => 'cv']))
+            ->assertOk()
+            ->assertSee('Kuis Dokumen')
+            ->assertDontSee('Kuis Interview');
+
+        $this->get(route('profile.history.elearning', ['q' => 'interview']))
+            ->assertOk()
+            ->assertSee('Kuis Interview')
+            ->assertDontSee('Kuis Dokumen');
+
+        $this->get(route('profile.history.elearning', ['q' => 'tidak-ada']))
+            ->assertOk()
+            ->assertSee('Tidak ada kuis atau materi dengan judul');
+    }
+
+    public function test_event_history_can_be_searched_by_title(): void
+    {
+        $user = User::factory()->create();
+        foreach (['Webinar BUMN', 'Workshop Excel'] as $title) {
+            $this->event($title)->registrations()->create([
+                'user_id' => $user->id,
+                'status' => RegistrationStatus::Registered,
+                'registered_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($user)->get(route('profile.history.events', ['q' => 'bumn']))
+            ->assertOk()
+            ->assertSee('Webinar BUMN')
+            ->assertDontSee('Workshop Excel');
+
+        $this->get(route('profile.history.events', ['q' => '%']))
+            ->assertOk()
+            ->assertSee('Tidak ada kegiatan dengan judul');
     }
 
     public function test_both_history_routes_require_user_role(): void
