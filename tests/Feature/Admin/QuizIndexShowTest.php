@@ -252,7 +252,7 @@ class QuizIndexShowTest extends TestCase
             ->get(route('admin.quizzes.show', $quiz))
             ->assertOk()
             ->assertDontSee('Belum ada percobaan.')
-            ->assertSeeInOrder(['Jumlah Percobaan', '3', 'Peserta Unik', '2', 'Rata-rata Nilai', '75,0']);
+            ->assertSeeInOrder(['Jumlah Percobaan', '3', 'Jumlah Peserta (Orang)', '2', 'Rata-rata Nilai', '75,0']);
     }
 
     public function test_detail_labels_deleted_material_without_link(): void

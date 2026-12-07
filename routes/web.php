@@ -108,6 +108,9 @@ Route::middleware(['auth', 'role:admin,super_admin'])
         Route::resource('courses', Admin\CourseController::class);
         Route::resource('materials', Admin\MaterialController::class);
         Route::resource('quizzes', Admin\QuizController::class);
+        Route::get('/quizzes/{quiz}/percobaan/{attempt}', [Admin\QuizAttemptController::class, 'show'])
+            ->name('quizzes.attempts.show')
+            ->scopeBindings();
         Route::get('/events/{event}/peserta', [Admin\EventController::class, 'participants'])->name('events.participants');
         Route::resource('events', Admin\EventController::class);
     });

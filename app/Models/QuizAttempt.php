@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 class QuizAttempt extends Model
 {
@@ -29,6 +31,20 @@ class QuizAttempt extends Model
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Subquery "percobaan ke-N": jumlah percobaan selesai milik user yang sama pada kuis yang sama
+     * dengan id <= baris ini. Dipakai lewat addSelect agar tidak N+1.
+     */
+    public static function attemptNumberSubquery(): Builder
+    {
+        return DB::table('quiz_attempts as previous')
+            ->selectRaw('COUNT(*)')
+            ->whereColumn('previous.user_id', 'quiz_attempts.user_id')
+            ->whereColumn('previous.quiz_id', 'quiz_attempts.quiz_id')
+            ->whereColumn('previous.id', '<=', 'quiz_attempts.id')
+            ->whereNotNull('previous.completed_at');
     }
 
     public function user(): BelongsTo

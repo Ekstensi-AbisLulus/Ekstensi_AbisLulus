@@ -9,6 +9,7 @@ use App\Models\LearningMaterial;
 use App\Models\Question;
 use App\Models\Quiz;
 use App\Models\QuizAnswer;
+use App\Models\QuizAttempt;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -88,7 +89,7 @@ class QuizController extends Controller
             ->with('success', 'Kuis berhasil ditambahkan.');
     }
 
-    public function show(Quiz $quiz): View
+    public function show(Request $request, Quiz $quiz): View
     {
         Gate::authorize('view', $quiz);
 
@@ -107,7 +108,22 @@ class QuizController extends Controller
             'average' => $summary?->average !== null ? round((float) $summary->average, 1) : null,
         ];
 
-        return view('admin.quizzes.show', compact('quiz', 'stats'));
+        // Daftar percobaan selesai (PBI-41): nama peserta saja, nomor percobaan lewat subquery (tanpa N+1).
+        $search = trim((string) $request->input('search'));
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+
+        $attempts = $quiz->attempts()
+            ->whereNotNull('completed_at')
+            ->with('user:id,name')
+            ->select('quiz_attempts.*')
+            ->addSelect(['attempt_number' => QuizAttempt::attemptNumberSubquery()])
+            ->when($search !== '', fn (Builder $query) => $query->whereHas('user', fn (Builder $user) => $user->where('name', 'like', $like)))
+            ->latest('completed_at')
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.quizzes.show', compact('quiz', 'stats', 'attempts', 'search'));
     }
 
     public function edit(Request $request, Quiz $quiz): View

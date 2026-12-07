@@ -91,7 +91,7 @@
                         <dt class="col-7 text-secondary">Jumlah Percobaan</dt>
                         <dd class="col-5 text-end fw-semibold" dusk="stat-attempts">{{ $stats['attempts'] }}</dd>
 
-                        <dt class="col-7 text-secondary">Peserta Unik</dt>
+                        <dt class="col-7 text-secondary">Jumlah Peserta (Orang)</dt>
                         <dd class="col-5 text-end fw-semibold" dusk="stat-participants">{{ $stats['participants'] }}</dd>
 
                         <dt class="col-7 text-secondary mb-0">Rata-rata Nilai</dt>
@@ -100,5 +100,83 @@
                 @endif
             </div>
         </div>
+    </div>
+
+    <div class="card overflow-hidden mt-4" id="percobaan" dusk="quiz-attempts">
+        <div class="p-3 p-md-4 border-bottom d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div>
+                <h3 class="h6 fw-bold mb-1">Daftar Percobaan</h3>
+                <p class="text-secondary small mb-0">Nilai dan jawaban setiap peserta yang sudah menyelesaikan kuis.</p>
+            </div>
+            <form method="GET" action="{{ route('admin.quizzes.show', $quiz) }}#percobaan" class="d-flex gap-2">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-white"><i class="bi bi-search text-secondary" aria-hidden="true"></i></span>
+                    <input type="search" name="search" value="{{ $search }}" placeholder="Cari nama peserta..." aria-label="Cari nama peserta" class="form-control" dusk="attempt-search-input">
+                </div>
+                <button type="submit" class="btn btn-sm btn-primary" dusk="attempt-search-button">Cari</button>
+                @if ($search !== '')
+                    <a href="{{ route('admin.quizzes.show', $quiz) }}#percobaan" class="btn btn-sm btn-outline-secondary">Reset</a>
+                @endif
+            </form>
+        </div>
+
+        @if ($attempts->isEmpty())
+            <div class="p-5 text-center text-secondary" dusk="attempts-empty-state">
+                <i class="bi bi-people fs-1 d-block mb-2" aria-hidden="true"></i>
+                @if ($search !== '')
+                    <h4 class="h6 fw-semibold text-body mb-1">Peserta tidak ditemukan</h4>
+                    <p class="small mb-0">Tidak ada peserta dengan nama yang memuat <strong>"{{ $search }}"</strong>.</p>
+                @else
+                    <h4 class="h6 fw-semibold text-body mb-1">Belum ada percobaan</h4>
+                    <p class="small mb-0">Percobaan peserta akan muncul di sini setelah kuis dikerjakan.</p>
+                @endif
+            </div>
+        @else
+            <div class="table-responsive">
+                <table class="table align-middle mb-0" dusk="attempts-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col" class="ps-4">Peserta</th>
+                            <th scope="col">Percobaan</th>
+                            <th scope="col">Nilai</th>
+                            <th scope="col">Benar / Salah</th>
+                            <th scope="col">Selesai</th>
+                            <th scope="col" class="text-end pe-4">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($attempts as $attempt)
+                            @php
+                                $scoreValue = (float) $attempt->score;
+                                $tone = $scoreValue >= 80 ? 'success' : ($scoreValue >= 60 ? 'warning' : 'danger');
+                            @endphp
+                            <tr dusk="attempt-row-{{ $attempt->id }}">
+                                <td class="ps-4 fw-semibold">{{ $attempt->user?->name ?? 'Pengguna dihapus' }}</td>
+                                <td>ke-{{ $attempt->attempt_number }}</td>
+                                <td>
+                                    <span class="badge bg-{{ $tone }}-subtle text-{{ $tone }}-emphasis border border-{{ $tone }}-subtle">{{ rtrim(rtrim(number_format($scoreValue, 2, ',', '.'), '0'), ',') }}</span>
+                                </td>
+                                <td class="small">
+                                    <span class="text-nowrap"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i> {{ $attempt->correct_count }} benar</span>
+                                    · <span class="text-nowrap"><i class="bi bi-x-circle-fill text-danger" aria-hidden="true"></i> {{ $attempt->incorrect_count }} salah</span>
+                                </td>
+                                <td class="text-secondary small">{{ $attempt->completed_at?->format('d M Y, H:i') }}</td>
+                                <td class="text-end pe-4">
+                                    <a href="{{ route('admin.quizzes.attempts.show', [$quiz, $attempt]) }}" class="btn btn-sm btn-outline-primary text-nowrap" dusk="attempt-view-{{ $attempt->id }}">
+                                        <i class="bi bi-eye me-1" aria-hidden="true"></i>Lihat Jawaban
+                                    </a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            @if ($attempts->hasPages())
+                <div class="p-3 border-top">
+                    {{ $attempts->fragment('percobaan')->links() }}
+                </div>
+            @endif
+        @endif
     </div>
 @endsection
