@@ -941,3 +941,489 @@ button.badge-status {
     line-height: 1.8;
     color: $body-color;
 }
+
+// --- Katalog E-Learning (/e-learning) ---
+.learn-hero {
+    position: relative;
+    overflow: hidden;
+
+    &::after {
+        content: '';
+        position: absolute;
+        right: -120px;
+        top: -120px;
+        width: 360px;
+        height: 360px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba($primary, .12) 0%, rgba($primary, 0) 70%);
+        pointer-events: none;
+    }
+
+    .container { position: relative; z-index: 1; }
+}
+
+.learn-perk {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    font-size: .875rem;
+    color: $gray-700;
+
+    .bi { color: $primary; }
+}
+
+.learn-search {
+    border: 0;
+    border-radius: $border-radius-xl;
+    box-shadow: $box-shadow;
+}
+
+.learn-card {
+    border: 1px solid $gray-200;
+    border-radius: $border-radius-xl;
+    transition: transform .2s ease, box-shadow .2s ease;
+
+    &:hover {
+        transform: translateY(-4px);
+        box-shadow: $box-shadow;
+
+        .learn-thumb img { transform: scale(1.05); }
+    }
+
+    .card-title a:hover { color: $primary !important; }
+}
+
+.learn-thumb {
+    position: relative;
+    display: block;
+    height: 190px;
+    overflow: hidden;
+    background: linear-gradient(135deg, tint-color($primary, 85%) 0%, tint-color($info, 80%) 100%);
+
+    img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform .35s ease;
+    }
+
+    .learn-thumb-icon {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        font-size: 3.5rem;
+        color: $primary;
+    }
+
+    .learn-thumb-tag {
+        position: absolute;
+        top: .75rem;
+        left: .75rem;
+        padding: .3rem .65rem;
+        border-radius: 50rem;
+        background-color: rgba($white, .92);
+        color: $primary;
+        font-size: .75rem;
+        font-weight: 600;
+        box-shadow: $box-shadow-sm;
+    }
+}
+
+.learn-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .learn-card,
+    .learn-card:hover,
+    .learn-thumb img { transition: none; transform: none !important; }
+}
+
+// --- Landing page ---
+.landing-eyebrow {
+    display: inline-block;
+    margin-bottom: .35rem;
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: $primary;
+}
+
+.landing-hero {
+    position: relative;
+    overflow: hidden;
+
+    &::before,
+    &::after {
+        content: '';
+        position: absolute;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+
+    &::before {
+        width: 420px;
+        height: 420px;
+        right: -140px;
+        top: -160px;
+        background: radial-gradient(circle, rgba($primary, .14) 0%, rgba($primary, 0) 70%);
+    }
+
+    &::after {
+        width: 320px;
+        height: 320px;
+        left: -120px;
+        bottom: -160px;
+        background: radial-gradient(circle, rgba($info, .14) 0%, rgba($info, 0) 70%);
+    }
+
+    .container { position: relative; z-index: 1; }
+}
+
+.landing-hero-visual {
+    position: relative;
+    padding: 2.5rem 3rem;
+}
+
+.landing-hero-card {
+    padding: 3rem 2rem;
+    text-align: center;
+    background-color: $white;
+    border-radius: 1.5rem;
+    box-shadow: $box-shadow;
+
+    .bi { font-size: 6rem; line-height: 1; display: block; margin-bottom: .5rem; }
+}
+
+.landing-chip {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .55rem .9rem;
+    font-size: .875rem;
+    font-weight: 600;
+    color: $gray-800;
+    background-color: $white;
+    border-radius: 50rem;
+    box-shadow: $box-shadow;
+
+    &.landing-chip-1 { top: 0; left: 0; }
+    &.landing-chip-2 { top: 45%; right: 0; }
+    &.landing-chip-3 { bottom: 0; left: 12%; }
+}
+
+.landing-service {
+    border: 1px solid $gray-200;
+    border-radius: $border-radius-xl;
+    transition: transform .2s ease, box-shadow .2s ease;
+
+    &:hover {
+        transform: translateY(-4px);
+        box-shadow: $box-shadow;
+    }
+
+    .icon-box { border-radius: 50%; }
+}
+
+.landing-link .bi { transition: transform .2s ease; }
+.landing-link:hover .bi { transform: translateX(4px); }
+
+.landing-empty {
+    border: 1px dashed $gray-300;
+    border-radius: $border-radius-xl;
+    box-shadow: none;
+
+    .icon-box { border-radius: 50%; }
+}
+
+.landing-rank.landing-rank-top {
+    background-color: $warning;
+    color: $gray-900;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .landing-service,
+    .landing-service:hover,
+    .landing-link .bi { transition: none; transform: none !important; }
+}
+
+// --- Detail kursus (/e-learning/kursus/{slug}) ---
+.course-hero {
+    background: linear-gradient(180deg, tint-color($primary, 94%) 0%, rgba($white, 0) 100%);
+
+    .breadcrumb-item + .breadcrumb-item::before { color: $gray-400; }
+}
+
+.course-info-card,
+.course-progress-card,
+.course-video-card {
+    border: 1px solid $gray-200;
+    border-radius: $border-radius-xl;
+}
+
+.course-cover {
+    position: relative;
+    min-height: 220px;
+    background: linear-gradient(135deg, tint-color($primary, 85%) 0%, tint-color($info, 80%) 100%);
+
+    img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .course-cover-icon {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 4rem;
+        color: $primary;
+    }
+
+    .learn-thumb-tag {
+        position: absolute;
+        top: .75rem;
+        left: .75rem;
+        padding: .3rem .65rem;
+        border-radius: 50rem;
+        background-color: rgba($white, .92);
+        color: $primary;
+        font-size: .75rem;
+        font-weight: 600;
+        box-shadow: $box-shadow-sm;
+    }
+}
+
+.course-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .4rem .75rem;
+    font-size: .85rem;
+    font-weight: 500;
+    color: $gray-700;
+    background-color: $gray-100;
+    border-radius: 50rem;
+}
+
+.course-progress-card .icon-box { border-radius: 50%; }
+
+.course-progress {
+    height: .65rem;
+    border-radius: 50rem;
+    background-color: $gray-200;
+
+    .progress-bar { border-radius: 50rem; }
+}
+
+.course-video-item {
+    transition: background-color .15s ease;
+
+    &:hover { background-color: $gray-100; }
+
+    &.is-next {
+        background-color: tint-color($primary, 95%);
+        box-shadow: inset 3px 0 0 $primary;
+    }
+}
+
+.course-video-step {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    font-size: .875rem;
+    font-weight: 700;
+    flex-shrink: 0;
+
+    &.step-todo { background-color: $gray-100; color: $gray-600; border: 1px solid $gray-300; }
+    &.step-progress { background-color: tint-color($primary, 85%); color: $primary; border: 2px solid $primary; }
+    &.step-done { background-color: $success; color: $white; font-size: 1.1rem; }
+}
+
+.course-video-progress {
+    height: .35rem;
+    max-width: 240px;
+    border-radius: 50rem;
+}
+
+.course-video-play {
+    font-size: 1.5rem;
+    color: $primary;
+    transition: transform .15s ease;
+
+    .course-video-item:hover & { transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .course-video-item,
+    .course-video-play { transition: none; }
+    .course-video-item:hover .course-video-play { transform: none; }
+}
+
+// --- Profil pengguna (/profil & riwayat) ---
+.profile-side-cover {
+    height: 84px;
+    background: linear-gradient(135deg, $primary 0%, tint-color($info, 10%) 100%);
+}
+
+.profile-side-avatar {
+    margin-top: -56px;
+    border: 4px solid $white;
+    box-shadow: $box-shadow-sm;
+    position: relative;
+}
+
+.profile-nav .nav-link {
+    border-radius: $border-radius-lg;
+    padding: .6rem .9rem;
+    font-weight: 500;
+    transition: background-color .15s ease;
+
+    &:not(.active):hover { background-color: $gray-100; }
+}
+
+.profile-alert {
+    border: 0;
+    border-left: 4px solid $info;
+    border-radius: $border-radius-lg;
+}
+
+.profile-section-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    font-size: 1.35rem;
+    flex-shrink: 0;
+}
+
+.profile-section-title {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: 0;
+    padding-bottom: .6rem;
+    font-size: 1rem;
+    font-weight: 700;
+    border-bottom: 1px solid $gray-200;
+
+    > .bi {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.9rem;
+        height: 1.9rem;
+        border-radius: 50%;
+        font-size: .95rem;
+        color: $primary;
+        background-color: tint-color($primary, 88%);
+    }
+}
+
+.profile-form-actions {
+    margin-top: .5rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid $gray-200;
+}
+
+// --- Tentang Kami (/tentang) ---
+.about-highlight {
+    height: 100%;
+    padding: 1.25rem;
+    text-align: center;
+    background-color: $white;
+    border: 1px solid $gray-200;
+    border-radius: $border-radius-xl;
+    box-shadow: $box-shadow-sm;
+
+    > .bi { display: block; font-size: 1.75rem; margin-bottom: .25rem; }
+}
+
+.about-sdg-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    flex-shrink: 0;
+    border-radius: $border-radius-lg;
+    background-color: #A21942; // warna resmi SDG 8
+    color: $white;
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.about-stat,
+.about-problem,
+.about-member {
+    border: 1px solid $gray-200;
+    border-radius: $border-radius-xl;
+}
+
+.about-problem .icon-box,
+.about-service .icon-box { border-radius: 50%; }
+
+.about-member-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 4.5rem;
+    height: 4.5rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, $primary 0%, tint-color($info, 10%) 100%);
+    color: $white;
+    font-size: 1.35rem;
+    font-weight: 700;
+    box-shadow: 0 0 0 4px tint-color($primary, 88%);
+}
+
+.about-cta {
+    border-radius: 1.5rem;
+    background: linear-gradient(135deg, $primary 0%, shade-color($primary, 25%) 100%);
+    box-shadow: $box-shadow;
+}
+
+// --- Kartu komunitas (/komunitas), gaya sama dengan kartu e-learning ---
+.community-cover {
+    position: relative;
+    height: 96px;
+    background: linear-gradient(135deg, tint-color($primary, 80%) 0%, tint-color($info, 75%) 100%);
+
+    .learn-thumb-tag {
+        position: absolute;
+        top: .75rem;
+        left: .75rem;
+        padding: .3rem .65rem;
+        border-radius: 50rem;
+        background-color: rgba($white, .92);
+        color: $primary;
+        font-size: .75rem;
+        font-weight: 600;
+        box-shadow: $box-shadow-sm;
+    }
+}
+
+.community-avatar {
+    margin-top: -2rem;
+    position: relative;
+
+    .avatar {
+        border: 4px solid $white;
+        box-shadow: $box-shadow-sm;
+    }
+}

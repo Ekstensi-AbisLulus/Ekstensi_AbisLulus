@@ -6,6 +6,7 @@
     @php
         $heroSections = $heroSections ?? collect();
         $latestArticles = $latestArticles ?? collect();
+        $popularMaterials = $popularMaterials ?? collect();
     @endphp
 
     @if ($heroSections->count() > 1)
@@ -103,10 +104,13 @@
         </section>
     @else
         {{-- Tampilan hero default bila belum ada hero aktif --}}
-        <section class="hero py-5" dusk="hero-default">
+        <section class="hero landing-hero py-5" dusk="hero-default">
             <div class="container py-lg-5">
                 <div class="row align-items-center g-5">
                     <div class="col-lg-6">
+                        <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-2 mb-3">
+                            <i class="bi bi-stars me-1" aria-hidden="true"></i>Platform karier gratis
+                        </span>
                         <h1 class="display-5 fw-bold mb-3">Siap Melangkah Setelah Lulus Bersama <span class="text-primary">AbisLulus</span></h1>
                         <p class="lead panel-muted mb-4">
                             Belajar hard &amp; soft skill lewat E-Learning, uji pemahamanmu dengan kuis,
@@ -118,9 +122,14 @@
                         </div>
                     </div>
                     <div class="col-lg-6 d-none d-lg-block">
-                        <div class="card p-5 text-center">
-                            <i class="bi bi-mortarboard text-primary" style="font-size: 6rem;" aria-hidden="true"></i>
-                            <p class="panel-muted mb-0">Untuk lulusan SMA/SMK &amp; fresh graduate</p>
+                        <div class="landing-hero-visual">
+                            <div class="landing-hero-card">
+                                <i class="bi bi-mortarboard text-primary" aria-hidden="true"></i>
+                                <p class="panel-muted mb-0">Untuk lulusan SMA/SMK &amp; fresh graduate</p>
+                            </div>
+                            <span class="landing-chip landing-chip-1"><i class="bi bi-play-btn-fill text-primary" aria-hidden="true"></i>Video pembelajaran</span>
+                            <span class="landing-chip landing-chip-2"><i class="bi bi-patch-check-fill text-success" aria-hidden="true"></i>Kuis latihan</span>
+                            <span class="landing-chip landing-chip-3"><i class="bi bi-people-fill text-warning" aria-hidden="true"></i>Career mentoring</span>
                         </div>
                     </div>
                 </div>
@@ -129,54 +138,136 @@
     @endif
 
     {{-- Highlight layanan --}}
-    <section class="section">
+    <section class="section bg-white">
         <div class="container">
             <div class="text-center mb-5">
+                <span class="landing-eyebrow">Layanan</span>
                 <h2 class="section-title">Layanan Kami</h2>
                 <p class="panel-muted mb-0">Dua layanan utama untuk mempersiapkan kariermu.</p>
             </div>
             <div class="row g-4">
-                <div class="col-md-6">
-                    <div class="card h-100 p-4">
-                        <div class="icon-box bg-primary bg-opacity-10 text-primary mb-3"><i class="bi bi-play-btn" aria-hidden="true"></i></div>
-                        <h3 class="h5">E-Learning</h3>
-                        <p class="panel-muted">Materi video pilihan dilengkapi kuis untuk mengukur pemahaman, plus rating &amp; ulasan dari pengguna lain.</p>
-                        <a href="{{ route('materials.index') }}" class="link-primary fw-medium text-decoration-none mt-auto">Jelajahi materi</a>
+                @foreach ([
+                    [
+                        'icon' => 'play-btn', 'color' => 'primary', 'title' => 'E-Learning',
+                        'text' => 'Materi video pilihan dilengkapi kuis untuk mengukur pemahaman, plus rating & ulasan dari pengguna lain.',
+                        'points' => ['Kursus video berurutan', 'Kuis untuk menguji pemahaman', 'Pantau progres belajarmu'],
+                        'url' => route('materials.index'), 'link' => 'Jelajahi materi',
+                    ],
+                    [
+                        'icon' => 'people', 'color' => 'success', 'title' => 'Career Mentoring',
+                        'text' => 'Ikuti webinar dan sesi mentoring daring via Zoom/Google Meet bersama praktisi dan komunitas.',
+                        'points' => ['Webinar bersama praktisi', 'Sesi daring yang fleksibel', 'Riwayat kehadiran tercatat'],
+                        'url' => route('events.index'), 'link' => 'Lihat kegiatan',
+                    ],
+                ] as $service)
+                    <div class="col-md-6">
+                        <div class="card landing-service h-100 p-4 p-lg-5">
+                            <div class="icon-box bg-{{ $service['color'] }}-subtle text-{{ $service['color'] }} mb-3"><i class="bi bi-{{ $service['icon'] }}" aria-hidden="true"></i></div>
+                            <h3 class="h5 fw-bold">{{ $service['title'] }}</h3>
+                            <p class="panel-muted">{{ $service['text'] }}</p>
+                            <ul class="list-unstyled small mb-4">
+                                @foreach ($service['points'] as $point)
+                                    <li class="mb-2"><i class="bi bi-check-circle-fill text-{{ $service['color'] }} me-2" aria-hidden="true"></i>{{ $point }}</li>
+                                @endforeach
+                            </ul>
+                            <a href="{{ $service['url'] }}" class="link-primary fw-semibold text-decoration-none mt-auto landing-link">
+                                {{ $service['link'] }}<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+                            </a>
+                        </div>
                     </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="card h-100 p-4">
-                        <div class="icon-box bg-success bg-opacity-10 text-success mb-3"><i class="bi bi-people" aria-hidden="true"></i></div>
-                        <h3 class="h5">Career Mentoring</h3>
-                        <p class="panel-muted">Ikuti webinar dan sesi mentoring daring via Zoom/Google Meet bersama praktisi dan komunitas.</p>
-                        <a href="{{ route('events.index') }}" class="link-primary fw-medium text-decoration-none mt-auto">Lihat kegiatan</a>
-                    </div>
-                </div>
+                @endforeach
             </div>
         </div>
     </section>
 
-    {{-- Placeholder Materi Populer & Kegiatan Mendatang --}}
-    @foreach ([
-        ['title' => 'Materi Populer', 'icon' => 'play-btn', 'bg' => 'bg-white'],
-        ['title' => 'Kegiatan Mendatang', 'icon' => 'calendar-event', 'bg' => ''],
-    ] as $section)
-        <section class="section {{ $section['bg'] }}">
-            <div class="container">
-                <h2 class="section-title mb-4">{{ $section['title'] }}</h2>
-                <div class="card p-5 text-center panel-muted">
-                    <i class="bi bi-{{ $section['icon'] }} fs-1 mb-2" aria-hidden="true"></i>
-                    <p class="mb-0">Segera hadir.</p>
-                </div>
-            </div>
-        </section>
-    @endforeach
-
-    {{-- Section Artikel Terbaru (PBI-23) --}}
-    <section class="section bg-white" dusk="latest-articles">
+    {{-- Materi Populer: materi yang paling banyak dibuka pengguna (PageController::popularMaterials) --}}
+    <section class="section" dusk="popular-materials">
         <div class="container">
             <div class="d-flex flex-column flex-sm-row align-items-sm-end justify-content-between gap-3 mb-4">
                 <div>
+                    <span class="landing-eyebrow">E-Learning</span>
+                    <h2 class="section-title mb-1">Materi Populer</h2>
+                    <p class="panel-muted mb-0">Materi yang paling banyak dipilih pengguna AbisLulus.</p>
+                </div>
+                <a href="{{ route('materials.index') }}" class="btn btn-outline-primary btn-panel align-self-start align-self-sm-end" dusk="see-all-materials">
+                    <span>Jelajahi E-Learning</span>
+                </a>
+            </div>
+
+            @if ($popularMaterials->isEmpty())
+                <div class="card landing-empty p-5 text-center panel-muted" dusk="popular-empty">
+                    <span class="icon-box bg-primary-subtle text-primary mx-auto mb-3" aria-hidden="true"><i class="bi bi-fire"></i></span>
+                    <p class="fw-medium text-body mb-1">Belum ada materi populer.</p>
+                    <p class="small mb-0">Materi yang paling banyak dipelajari pengguna akan tampil di sini.</p>
+                </div>
+            @else
+                <div class="row g-4">
+                    @foreach ($popularMaterials as $material)
+                        <div class="col-12 col-md-6 col-lg-4">
+                            <article class="card learn-card h-100 d-flex flex-column overflow-hidden" dusk="popular-material-card">
+                                <a href="{{ route('materials.show', $material) }}" class="learn-thumb text-decoration-none" tabindex="-1" aria-hidden="true">
+                                    @if ($material->thumbnailSrc())
+                                        <img src="{{ $material->thumbnailSrc() }}" alt="" loading="lazy">
+                                    @else
+                                        <span class="learn-thumb-icon"><i class="bi bi-play-circle-fill"></i></span>
+                                    @endif
+                                    <span class="learn-thumb-tag landing-rank {{ $loop->iteration <= 3 ? 'landing-rank-top' : '' }}" dusk="popular-rank">
+                                        <i class="bi bi-fire me-1"></i>#{{ $loop->iteration }}
+                                    </span>
+                                </a>
+
+                                <div class="card-body p-4 d-flex flex-column flex-grow-1">
+                                    <div class="small text-primary fw-medium text-truncate mb-1">
+                                        <i class="bi bi-collection-play me-1" aria-hidden="true"></i>{{ $material->course?->title ?? 'Materi mandiri' }}
+                                    </div>
+                                    <h3 class="card-title h6 fw-semibold mb-3">
+                                        <a href="{{ route('materials.show', $material) }}" class="text-decoration-none text-body">{{ $material->title }}</a>
+                                    </h3>
+
+                                    <div class="d-flex align-items-center justify-content-between gap-2 small text-secondary mt-auto mb-3">
+                                        <span dusk="popular-learners">
+                                            <i class="bi bi-people-fill me-1" aria-hidden="true"></i>{{ $material->learners_count }} pengguna belajar
+                                        </span>
+                                        <span class="flex-shrink-0">
+                                            @if ($material->average_rating !== null)
+                                                <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i><strong class="text-body">{{ number_format($material->average_rating, 1) }}</strong>
+                                            @else
+                                                <i class="bi bi-star text-secondary me-1" aria-hidden="true"></i>Belum ada ulasan
+                                            @endif
+                                        </span>
+                                    </div>
+
+                                    <a href="{{ route('materials.show', $material) }}" class="btn btn-primary w-100">
+                                        <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Mulai Belajar
+                                    </a>
+                                </div>
+                            </article>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    </section>
+
+    {{-- Placeholder Kegiatan Mendatang --}}
+    <section class="section bg-white">
+        <div class="container">
+            <span class="landing-eyebrow">Career Mentoring</span>
+            <h2 class="section-title mb-4">Kegiatan Mendatang</h2>
+            <div class="card landing-empty p-5 text-center panel-muted">
+                <span class="icon-box bg-success-subtle text-success mx-auto mb-3" aria-hidden="true"><i class="bi bi-calendar-event"></i></span>
+                <p class="fw-medium text-body mb-1">Segera hadir.</p>
+                <p class="small mb-0">Jadwal webinar dan mentoring terdekat akan tampil di bagian ini.</p>
+            </div>
+        </div>
+    </section>
+
+    {{-- Section Artikel Terbaru (PBI-23) --}}
+    <section class="section" dusk="latest-articles">
+        <div class="container">
+            <div class="d-flex flex-column flex-sm-row align-items-sm-end justify-content-between gap-3 mb-4">
+                <div>
+                    <span class="landing-eyebrow">Wawasan</span>
                     <h2 class="section-title mb-1">Artikel Terbaru</h2>
                     <p class="panel-muted mb-0">Panduan dan wawasan karier terbaru untuk lulusan SMA/SMK dan fresh graduate.</p>
                 </div>
@@ -186,8 +277,8 @@
             </div>
 
             @if ($latestArticles->isEmpty())
-                <div class="card p-5 text-center panel-muted">
-                    <i class="bi bi-newspaper fs-1 mb-2" aria-hidden="true"></i>
+                <div class="card landing-empty p-5 text-center panel-muted">
+                    <span class="icon-box bg-primary-subtle text-primary mx-auto mb-3" aria-hidden="true"><i class="bi bi-newspaper"></i></span>
                     <p class="fw-medium mb-1">Belum ada artikel yang dipublikasikan.</p>
                     <p class="small mb-0">Artikel terbaru seputar persiapan karier akan tampil di bagian ini.</p>
                 </div>
@@ -232,12 +323,16 @@
     </section>
 
     {{-- Placeholder Testimoni --}}
-    <section class="section">
+    <section class="section bg-white">
         <div class="container">
-            <h2 class="section-title mb-4">Testimoni</h2>
-            <div class="card p-5 text-center panel-muted">
-                <i class="bi bi-chat-quote fs-1 mb-2" aria-hidden="true"></i>
-                <p class="mb-0">Segera hadir.</p>
+            <div class="text-center mb-4">
+                <span class="landing-eyebrow">Cerita Pengguna</span>
+                <h2 class="section-title">Testimoni</h2>
+            </div>
+            <div class="card landing-empty p-5 text-center panel-muted">
+                <span class="icon-box bg-warning-subtle text-warning-emphasis mx-auto mb-3" aria-hidden="true"><i class="bi bi-chat-quote"></i></span>
+                <p class="fw-medium text-body mb-1">Segera hadir.</p>
+                <p class="small mb-0">Cerita dan pengalaman pengguna AbisLulus akan tampil di bagian ini.</p>
             </div>
         </div>
     </section>

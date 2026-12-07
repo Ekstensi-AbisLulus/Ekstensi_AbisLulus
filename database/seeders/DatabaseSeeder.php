@@ -14,6 +14,7 @@ class DatabaseSeeder extends Seeder
         if (! app()->isProduction()) {
             $this->call(ContentSeeder::class);
             $this->call(ProfileHistorySeeder::class);
+            $this->call(PopularMaterialSeeder::class);
         }
     }
 }
