@@ -90,9 +90,9 @@ class RoleMiddlewareTest extends TestCase
     public function test_placeholder_action_redirects_back_with_message(): void
     {
         $this->actingAs(User::factory()->admin()->create())
-            ->from('/admin/quizzes')
-            ->post('/admin/quizzes')
-            ->assertRedirect('/admin/quizzes')
+            ->from('/admin/events')
+            ->post('/admin/events')
+            ->assertRedirect('/admin/events')
             ->assertSessionHas('error');
     }
 

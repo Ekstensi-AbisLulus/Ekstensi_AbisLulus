@@ -78,10 +78,28 @@
                                 </div>
                             </div>
 
-                            @if ($material->quizzes->isNotEmpty())
-                                <a href="{{ route('quizzes.show', $material->quizzes->first()) }}" class="btn btn-primary flex-shrink-0" dusk="quiz-button">
-                                    <i class="bi bi-patch-question me-1" aria-hidden="true"></i>Mulai Kuis
-                                </a>
+                            {{-- Kuis hanya untuk tamu (diarahkan ke login) dan role user; admin tidak dapat mengerjakan. --}}
+                            @if ($quiz && (auth()->guest() || auth()->user()->isUser()))
+                                <div class="flex-shrink-0 text-md-end">
+                                    @if ($quizLocked)
+                                        <button type="button" class="btn btn-secondary" disabled aria-describedby="quizLockedHelp" dusk="quiz-button">
+                                            <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>Mulai Kuis
+                                        </button>
+                                        <div id="quizLockedHelp" class="small text-secondary mt-1" dusk="quiz-locked-help">
+                                            Selesaikan video untuk membuka kuis.
+                                        </div>
+                                    @else
+                                        <a href="{{ route('quizzes.show', $quiz) }}" class="btn btn-primary" dusk="quiz-button">
+                                            <i class="bi bi-patch-question me-1" aria-hidden="true"></i>Mulai Kuis
+                                        </a>
+                                        @if ($lastAttempt)
+                                            <div class="small text-secondary mt-1" dusk="quiz-last-score">
+                                                Nilai terakhir: <strong class="text-body">{{ rtrim(rtrim(number_format((float) $lastAttempt->score, 2, ',', '.'), '0'), ',') }}</strong>
+                                                · <a href="{{ route('quizzes.result', $lastAttempt) }}" class="text-decoration-none">Lihat hasil</a>
+                                            </div>
+                                        @endif
+                                    @endif
+                                </div>
                             @endif
                         </div>
 

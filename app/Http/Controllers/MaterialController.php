@@ -38,7 +38,7 @@ class MaterialController extends Controller
         return view('materials.index', compact('courses', 'standaloneMaterials', 'search'));
     }
 
-    public function show(LearningMaterial $material): View
+    public function show(Request $request, LearningMaterial $material): View
     {
         $material->load('course');
 
@@ -52,6 +52,22 @@ class MaterialController extends Controller
 
         ['previous' => $previous, 'next' => $next] = $material->courseNeighbors();
 
-        return view('materials.show', compact('material', 'previous', 'next'));
+        // Status tombol kuis untuk pengguna (role user): terkunci sampai video selesai + nilai terakhir.
+        $quiz = $material->quizzes->first();
+        $user = $request->user();
+        $quizLocked = false;
+        $lastAttempt = null;
+
+        if ($quiz && $user?->isUser()) {
+            $quizLocked = ! $user->hasCompletedMaterial($material);
+            $lastAttempt = $quiz->attempts()
+                ->where('user_id', $user->id)
+                ->whereNotNull('completed_at')
+                ->latest('completed_at')
+                ->latest('id')
+                ->first();
+        }
+
+        return view('materials.show', compact('material', 'previous', 'next', 'quiz', 'quizLocked', 'lastAttempt'));
     }
 }
