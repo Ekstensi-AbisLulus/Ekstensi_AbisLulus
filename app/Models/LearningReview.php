@@ -29,8 +29,11 @@ class LearningReview extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Materi tetap terbaca walau sudah di-soft-delete (riwayat ulasan).
+     */
     public function material(): BelongsTo
     {
-        return $this->belongsTo(LearningMaterial::class, 'material_id');
+        return $this->belongsTo(LearningMaterial::class, 'material_id')->withTrashed();
     }
 }

@@ -43,7 +43,8 @@ class MaterialDeleteTest extends TestCase
             ->assertSee('Konfirmasi Hapus Materi');
     }
 
-    public function test_admin_can_delete_own_material_and_cascade_cleanup_runs(): void
+    // Sprint 2: hapus materi = soft delete; ulasan, kaitan kuis, dan file thumbnail dipertahankan untuk riwayat.
+    public function test_admin_can_soft_delete_own_material_and_history_is_kept(): void
     {
         Storage::fake('public');
 
@@ -68,10 +69,16 @@ class MaterialDeleteTest extends TestCase
         $response->assertRedirect(route('admin.materials.index'))
             ->assertSessionHas('success', 'Materi pembelajaran berhasil dihapus.');
 
-        $this->assertDatabaseMissing('learning_materials', ['id' => $material->id]);
-        $this->assertModelMissing($review);
-        $this->assertNull($quiz->fresh()->material_id);
-        Storage::disk('public')->assertMissing($thumbnailPath);
+        $this->assertSoftDeleted($material);
+        $this->assertModelExists($review);
+        $this->assertSame($material->id, $quiz->fresh()->material_id);
+        Storage::disk('public')->assertExists($thumbnailPath);
+
+        // Materi terhapus tidak lagi tampil di daftar admin.
+        $this->actingAs($admin)
+            ->get(route('admin.materials.index'))
+            ->assertOk()
+            ->assertDontSee('Materi yang Dihapus');
     }
 
     public function test_other_admin_cannot_delete_material_owned_by_another_admin_but_super_admin_can(): void
@@ -95,6 +102,6 @@ class MaterialDeleteTest extends TestCase
             ->assertRedirect(route('admin.materials.index'))
             ->assertSessionHas('success', 'Materi pembelajaran berhasil dihapus.');
 
-        $this->assertDatabaseMissing('learning_materials', ['id' => $material->id]);
+        $this->assertSoftDeleted($material);
     }
 }

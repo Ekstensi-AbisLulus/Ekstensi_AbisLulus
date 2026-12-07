@@ -13,10 +13,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class CareerEvent extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'admin_id',
@@ -24,12 +25,25 @@ class CareerEvent extends Model
         'description',
         'start_at',
         'end_at',
+        'registration_closes_at',
         'meeting_url',
         'platform',
         'capacity',
+        'checkin_code',
+        'checkout_code',
+        'checkin_window_minutes',
+        'checkout_window_minutes',
         'status',
         'category',
         'thumbnail_url',
+    ];
+
+    /**
+     * Kode presensi tersimpan ter-hash; cocokkan dengan Hash::check().
+     */
+    protected $hidden = [
+        'checkin_code',
+        'checkout_code',
     ];
 
     protected function casts(): array
@@ -37,7 +51,12 @@ class CareerEvent extends Model
         return [
             'start_at' => 'datetime',
             'end_at' => 'datetime',
+            'registration_closes_at' => 'datetime',
             'capacity' => 'integer',
+            'checkin_code' => 'hashed',
+            'checkout_code' => 'hashed',
+            'checkin_window_minutes' => 'integer',
+            'checkout_window_minutes' => 'integer',
             'platform' => EventPlatform::class,
             'status' => EventStatus::class,
             'category' => EventCategory::class,
@@ -57,7 +76,7 @@ class CareerEvent extends Model
     public function participants(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'event_registrations', 'event_id', 'user_id')
-            ->withPivot(['id', 'status', 'registered_at']);
+            ->withPivot(['id', 'status', 'registered_at', 'joined_at', 'checked_in_at', 'checked_out_at', 'cancelled_at']);
     }
 
     public function scopePublished(Builder $query): void
@@ -71,7 +90,8 @@ class CareerEvent extends Model
     }
 
     /**
-     * Sisa kuota; null = tanpa batas. Pendaftaran yang dibatalkan tidak dihitung.
+     * Sisa kuota; null = tanpa batas. Hanya pendaftaran yang dibatalkan yang tidak dihitung
+     * (peserta berstatus "absent" tetap memakai kursi karena tidak membatalkan).
      */
     protected function remainingSeats(): Attribute
     {
@@ -81,7 +101,7 @@ class CareerEvent extends Model
             }
 
             $taken = $this->registrations()
-                ->whereIn('status', [RegistrationStatus::Registered, RegistrationStatus::Attended])
+                ->whereIn('status', [RegistrationStatus::Registered, RegistrationStatus::Attended, RegistrationStatus::Absent])
                 ->count();
 
             return max(0, $this->capacity - $taken);

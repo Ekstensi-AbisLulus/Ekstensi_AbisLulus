@@ -74,6 +74,7 @@ class MaterialDeleteTest extends DuskTestCase
     /**
      * Case ID  : TC.Material.019
      * Test Case: Admin menghapus materi pembelajaran miliknya sendiri melalui modal konfirmasi hapus.
+     *            (Sprint 2: soft delete — materi hilang dari daftar, riwayat tetap tersimpan.)
      */
     public function test_tc_material_019_hapus_materi_dengan_cascade(): void
     {
@@ -113,10 +114,11 @@ class MaterialDeleteTest extends DuskTestCase
                 ->shot('Aqeel/TC.Material.019-step2');
         });
 
-        $this->assertDatabaseMissing('learning_materials', ['id' => $id]);
-        $this->assertSame(0, LearningReview::where('material_id', $id)->count(), 'Ulasan terkait harus ikut terhapus.');
-        $this->assertDatabaseHas('quizzes', ['id' => $quiz->id, 'title' => 'Kuis Materi Dihapus', 'material_id' => null]);
-        $this->assertFalse(Storage::disk('public')->exists($thumbnail), 'File thumbnail harus terhapus dari storage.');
+        // Sprint 2: hapus materi = soft delete; riwayat (ulasan, kaitan kuis, thumbnail) dipertahankan.
+        $this->assertSoftDeleted('learning_materials', ['id' => $id]);
+        $this->assertSame(2, LearningReview::where('material_id', $id)->count(), 'Ulasan terkait harus tetap ada.');
+        $this->assertDatabaseHas('quizzes', ['id' => $quiz->id, 'title' => 'Kuis Materi Dihapus', 'material_id' => $id]);
+        $this->assertTrue(Storage::disk('public')->exists($thumbnail), 'File thumbnail harus tetap ada di storage.');
     }
 
     /**
@@ -164,7 +166,7 @@ class MaterialDeleteTest extends DuskTestCase
                 ->shot('Aqeel/TC.Material.020-step2-super-admin');
         });
 
-        $this->assertDatabaseMissing('learning_materials', ['id' => $id]);
+        $this->assertSoftDeleted('learning_materials', ['id' => $id]);
     }
 
     // --- Helper ---------------------------------------------------------------

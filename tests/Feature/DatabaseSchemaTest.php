@@ -131,7 +131,8 @@ class DatabaseSchemaTest extends TestCase
         $this->assertTrue($users[0]->registeredEvents->contains($event));
     }
 
-    public function test_deleting_material_cascades_reviews_and_nulls_quiz_material(): void
+    // Sprint 2: materi & kuis memakai soft delete; riwayat (ulasan, kaitan kuis, attempt) tetap ada.
+    public function test_deleting_material_soft_deletes_and_keeps_reviews_and_quiz_link(): void
     {
         $material = LearningMaterial::factory()->create();
         $review = LearningReview::factory()->for($material, 'material')->create();
@@ -139,20 +140,25 @@ class DatabaseSchemaTest extends TestCase
 
         $material->delete();
 
-        $this->assertModelMissing($review);
-        $this->assertNull($quiz->fresh()->material_id);
+        $this->assertSoftDeleted($material);
+        $this->assertModelExists($review);
+        $this->assertSame($material->id, $quiz->fresh()->material_id);
+        $this->assertSame($material->id, $review->fresh()->material->id);
+        $this->assertSame($material->id, $quiz->fresh()->material->id);
     }
 
-    public function test_deleting_quiz_cascades_questions_options_and_attempts(): void
+    public function test_deleting_quiz_soft_deletes_and_keeps_questions_options_and_attempts(): void
     {
         $quiz = Quiz::factory()->withQuestions(2, 2)->create();
-        QuizAttempt::create(['user_id' => User::factory()->create()->id, 'quiz_id' => $quiz->id, 'started_at' => now()]);
+        $attempt = QuizAttempt::create(['user_id' => User::factory()->create()->id, 'quiz_id' => $quiz->id, 'started_at' => now()]);
 
         $quiz->delete();
 
-        $this->assertDatabaseCount('questions', 0);
-        $this->assertDatabaseCount('answer_options', 0);
-        $this->assertDatabaseCount('quiz_attempts', 0);
+        $this->assertSoftDeleted($quiz);
+        $this->assertDatabaseCount('questions', 2);
+        $this->assertDatabaseCount('answer_options', 4);
+        $this->assertDatabaseCount('quiz_attempts', 1);
+        $this->assertSame($quiz->id, $attempt->fresh()->quiz->id);
     }
 
     public function test_article_slug_is_generated_and_unique(): void

@@ -9,6 +9,7 @@ use App\Enums\EventStatus;
 use App\Enums\UserRole;
 use App\Models\Article;
 use App\Models\CareerEvent;
+use App\Models\Course;
 use App\Models\HeroSection;
 use App\Models\LearningMaterial;
 use App\Models\LearningReview;
@@ -32,6 +33,7 @@ class ContentSeeder extends Seeder
             $users = User::where('role', UserRole::User)->orderBy('id')->get();
 
             $materials = $this->seedMaterials($admins->all());
+            $this->seedCourses($materials);
             $this->seedQuizzes($materials, $admins->all());
             $this->seedEvents($admins->all());
 
@@ -71,6 +73,7 @@ class ContentSeeder extends Seeder
                 'title' => $title,
                 'description' => 'Materi contoh untuk demo riwayat aktivitas admin: '.strtolower($title).'.',
                 'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'duration_seconds' => 600 + $i * 60,
                 'thumbnail_url' => $i === 6 ? null : 'https://picsum.photos/seed/abislulus-demo-'.($i + 1).'/640/360',
                 'is_published' => $published,
                 'created_at' => $created,
@@ -138,6 +141,46 @@ class ContentSeeder extends Seeder
     }
 
     /**
+     * 3 kursus, masing-masing berisi 2 dari 6 materi utama (urut sort_order).
+     * Materi demo di seedAdminHistoryDemo sengaja tanpa kursus (course_id null)
+     * untuk memastikan materi lama tetap tampil normal.
+     *
+     * @param  list<LearningMaterial>  $materials
+     * @return list<Course>
+     */
+    private function seedCourses(array $materials): array
+    {
+        $data = [
+            ['Siap Kerja: CV & Wawancara', 'Kelas lengkap menyiapkan CV yang menarik dan menghadapi wawancara kerja pertama.', [0, 1]],
+            ['Skill Digital & Komunikasi Kantor', 'Kuasai Excel dasar dan cara berkomunikasi efektif di lingkungan kerja.', [2, 3]],
+            ['Pengembangan Diri Fresh Graduate', 'Bangun personal branding dan atur waktu dengan baik selama mencari kerja.', [4, 5]],
+        ];
+
+        $courses = [];
+
+        foreach ($data as $c => [$title, $description, $materialIndexes]) {
+            $course = Course::create([
+                'admin_id' => $materials[$materialIndexes[0]]->admin_id,
+                'title' => $title,
+                'description' => $description,
+                'thumbnail_url' => 'https://picsum.photos/seed/abislulus-kursus-'.($c + 1).'/640/360',
+                'is_published' => true,
+            ]);
+
+            foreach ($materialIndexes as $order => $index) {
+                $materials[$index]->update([
+                    'course_id' => $course->id,
+                    'sort_order' => $order + 1,
+                ]);
+            }
+
+            $courses[] = $course;
+        }
+
+        return $courses;
+    }
+
+    /**
      * @param  list<User>  $admins
      * @return list<LearningMaterial>
      */
@@ -152,6 +195,9 @@ class ContentSeeder extends Seeder
             ['Manajemen Waktu untuk Fresh Graduate', 'Teknik Pomodoro, prioritas dengan matriks Eisenhower, dan menyusun rencana belajar sambil mencari kerja.'],
         ];
 
+        // Durasi video (detik) per materi, diisi admin.
+        $durations = [754, 912, 1265, 683, 845, 598];
+
         $materials = [];
 
         foreach ($data as $i => [$title, $description]) {
@@ -160,6 +206,7 @@ class ContentSeeder extends Seeder
                 'title' => $title,
                 'description' => $description,
                 'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'duration_seconds' => $durations[$i],
                 'thumbnail_url' => 'https://picsum.photos/seed/abislulus-materi-'.($i + 1).'/640/360',
                 'is_published' => true,
             ]);

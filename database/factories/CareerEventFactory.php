@@ -37,4 +37,15 @@ class CareerEventFactory extends Factory
     {
         return $this->state(fn () => ['status' => EventStatus::Draft]);
     }
+
+    /**
+     * Isi kode presensi (otomatis di-hash oleh cast model).
+     */
+    public function withAttendanceCodes(string $checkin = 'MASUK1', string $checkout = 'KELUAR1'): static
+    {
+        return $this->state(fn () => [
+            'checkin_code' => $checkin,
+            'checkout_code' => $checkout,
+        ]);
+    }
 }

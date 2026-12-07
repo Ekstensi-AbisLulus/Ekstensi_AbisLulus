@@ -118,7 +118,7 @@ class MaterialController extends Controller
     {
         Gate::authorize('delete', $material);
 
-        $material->deleteStoredThumbnail();
+        // Soft delete: thumbnail sengaja tidak dihapus agar riwayat (kuis, ulasan, progres) tetap utuh.
         $material->delete();
 
         return redirect()

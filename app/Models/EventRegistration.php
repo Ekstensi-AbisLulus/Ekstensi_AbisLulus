@@ -15,6 +15,10 @@ class EventRegistration extends Model
         'event_id',
         'status',
         'registered_at',
+        'joined_at',
+        'checked_in_at',
+        'checked_out_at',
+        'cancelled_at',
     ];
 
     protected function casts(): array
@@ -22,6 +26,10 @@ class EventRegistration extends Model
         return [
             'status' => RegistrationStatus::class,
             'registered_at' => 'datetime',
+            'joined_at' => 'datetime',
+            'checked_in_at' => 'datetime',
+            'checked_out_at' => 'datetime',
+            'cancelled_at' => 'datetime',
         ];
     }
 
@@ -30,8 +38,11 @@ class EventRegistration extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Event tetap terbaca walau sudah di-soft-delete (riwayat pendaftaran).
+     */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(CareerEvent::class, 'event_id');
+        return $this->belongsTo(CareerEvent::class, 'event_id')->withTrashed();
     }
 }

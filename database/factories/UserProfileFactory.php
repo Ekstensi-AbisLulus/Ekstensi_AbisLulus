@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\EducationLevel;
 use App\Enums\Gender;
+use App\Enums\OrganizationType;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -27,6 +28,27 @@ class UserProfileFactory extends Factory
             'address' => fake()->city(),
             'linkedin_url' => null,
             'avatar_path' => null,
+            'organization_type' => null,
+            'organization_name' => null,
+            'organization_description' => null,
+            'instagram_url' => null,
+            'website_url' => null,
+            'join_url' => null,
         ];
+    }
+
+    /**
+     * Profil admin yang mewakili organisasi/komunitas.
+     */
+    public function organization(OrganizationType $type = OrganizationType::Community): static
+    {
+        return $this->state(fn () => [
+            'organization_type' => $type,
+            'organization_name' => 'Komunitas '.fake()->city(),
+            'organization_description' => fake()->sentence(15),
+            'instagram_url' => 'https://instagram.com/'.fake()->userName(),
+            'website_url' => 'https://'.fake()->domainName(),
+            'join_url' => 'https://forms.gle/'.fake()->regexify('[A-Za-z0-9]{10}'),
+        ]);
     }
 }

@@ -9,6 +9,7 @@ enum RegistrationStatus: string
     case Registered = 'registered';
     case Cancelled = 'cancelled';
     case Attended = 'attended';
+    case Absent = 'absent';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum RegistrationStatus: string
             self::Registered => 'Terdaftar',
             self::Cancelled => 'Dibatalkan',
             self::Attended => 'Hadir',
+            self::Absent => 'Tidak Hadir',
         };
     }
 }

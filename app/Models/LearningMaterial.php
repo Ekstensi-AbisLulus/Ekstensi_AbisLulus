@@ -8,17 +8,21 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
 class LearningMaterial extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'admin_id',
+        'course_id',
+        'sort_order',
         'title',
         'description',
         'video_url',
+        'duration_seconds',
         'thumbnail_url',
         'is_published',
     ];
@@ -27,12 +31,27 @@ class LearningMaterial extends Model
     {
         return [
             'is_published' => 'boolean',
+            'sort_order' => 'integer',
+            'duration_seconds' => 'integer',
         ];
     }
 
     public function admin(): BelongsTo
     {
         return $this->belongsTo(User::class, 'admin_id');
+    }
+
+    /**
+     * Kursus induk; null untuk materi lama yang belum dikaitkan ke kursus.
+     */
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    public function progress(): HasMany
+    {
+        return $this->hasMany(MaterialProgress::class, 'material_id');
     }
 
     public function quizzes(): HasMany

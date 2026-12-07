@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EducationLevel;
 use App\Enums\Gender;
+use App\Enums\OrganizationType;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,12 +23,18 @@ class UserProfile extends Model
         'phone',
         'education_level',
         'institution',
+        'organization_type',
+        'organization_name',
+        'organization_description',
         'graduation_year',
         'bio',
         'birth_date',
         'gender',
         'address',
         'linkedin_url',
+        'instagram_url',
+        'website_url',
+        'join_url',
         'avatar_path',
     ];
 
@@ -38,6 +45,7 @@ class UserProfile extends Model
             'graduation_year' => 'integer',
             'gender' => Gender::class,
             'education_level' => EducationLevel::class,
+            'organization_type' => OrganizationType::class,
         ];
     }
 

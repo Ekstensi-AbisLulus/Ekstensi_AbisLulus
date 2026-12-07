@@ -6,10 +6,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Quiz extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'material_id',
@@ -18,9 +19,12 @@ class Quiz extends Model
         'description',
     ];
 
+    /**
+     * Materi tetap terbaca walau sudah di-soft-delete (riwayat kuis user).
+     */
     public function material(): BelongsTo
     {
-        return $this->belongsTo(LearningMaterial::class, 'material_id');
+        return $this->belongsTo(LearningMaterial::class, 'material_id')->withTrashed();
     }
 
     public function creator(): BelongsTo

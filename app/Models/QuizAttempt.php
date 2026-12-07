@@ -36,9 +36,12 @@ class QuizAttempt extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Kuis tetap terbaca walau sudah di-soft-delete (riwayat attempt).
+     */
     public function quiz(): BelongsTo
     {
-        return $this->belongsTo(Quiz::class);
+        return $this->belongsTo(Quiz::class)->withTrashed();
     }
 
     public function answers(): HasMany

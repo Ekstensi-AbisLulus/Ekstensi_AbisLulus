@@ -131,6 +131,11 @@ class User extends Authenticatable
         return $this->hasMany(LearningMaterial::class, 'admin_id');
     }
 
+    public function courses(): HasMany
+    {
+        return $this->hasMany(Course::class, 'admin_id');
+    }
+
     public function quizzes(): HasMany
     {
         return $this->hasMany(Quiz::class, 'created_by');
@@ -151,6 +156,11 @@ class User extends Authenticatable
         return $this->hasMany(LearningReview::class);
     }
 
+    public function materialProgress(): HasMany
+    {
+        return $this->hasMany(MaterialProgress::class);
+    }
+
     public function eventRegistrations(): HasMany
     {
         return $this->hasMany(EventRegistration::class);
@@ -158,8 +168,10 @@ class User extends Authenticatable
 
     public function registeredEvents(): BelongsToMany
     {
+        // withTrashed: event yang di-soft-delete tetap muncul di riwayat pendaftaran.
         return $this->belongsToMany(CareerEvent::class, 'event_registrations', 'user_id', 'event_id')
-            ->withPivot(['id', 'status', 'registered_at']);
+            ->withPivot(['id', 'status', 'registered_at', 'joined_at', 'checked_in_at', 'checked_out_at', 'cancelled_at'])
+            ->withTrashed();
     }
 
     public function articles(): HasMany
