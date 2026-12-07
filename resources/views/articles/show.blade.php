@@ -14,7 +14,7 @@
                 </div>
 
                 <div class="small panel-muted mb-2" dusk="article-meta">
-                    <span>Oleh <strong>{{ $article->author?->name ?? 'Tim AbisLulus' }}</strong></span>
+                    <span>Oleh <strong>{{ $article->author?->displayUploaderName() ?? 'Tim AbisLulus' }}</strong></span>
                     <span class="mx-1">&middot;</span>
                     <span>{{ ($article->published_at ?? $article->created_at)?->format('d M Y') }}</span>
                 </div>

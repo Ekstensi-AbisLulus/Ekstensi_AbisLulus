@@ -71,14 +71,17 @@
                                 <div id="phoneHelp" class="form-text">10–15 digit, boleh diawali +.</div>
                             </div>
 
-                            <div class="col-md-6">
-                                <label for="institution" class="form-label fw-medium">Institusi/Komunitas</label>
-                                <input type="text" class="form-control @error('institution') is-invalid @enderror" id="institution" name="institution" dusk="institution-input"
-                                    value="{{ old('institution', $profile->institution) }}" maxlength="150" placeholder="Contoh: Komunitas Digital Talent">
-                                @error('institution')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                @enderror
-                            </div>
+                            {{-- Super Admin tetap memakai field institusi; admin mengisi card Organisasi/Komunitas di bawah. --}}
+                            @unless ($user->isAdmin())
+                                <div class="col-md-6">
+                                    <label for="institution" class="form-label fw-medium">Institusi/Komunitas</label>
+                                    <input type="text" class="form-control @error('institution') is-invalid @enderror" id="institution" name="institution" dusk="institution-input"
+                                        value="{{ old('institution', $profile->institution) }}" maxlength="150" placeholder="Contoh: Komunitas Digital Talent">
+                                    @error('institution')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+                            @endunless
 
                             <div class="col-12">
                                 <label for="bio" class="form-label fw-medium">Bio</label>
@@ -90,6 +93,96 @@
                                 <div id="bioHelp" class="form-text">Maksimal 1000 karakter.</div>
                             </div>
                         </div>
+
+                        @if ($user->isAdmin())
+                            @php
+                                $selectedType = old('organization_type', $profile->organization_type?->value);
+                                $socialFields = [
+                                    ['name' => 'instagram_url', 'label' => 'Instagram', 'icon' => 'instagram', 'placeholder' => 'https://instagram.com/komunitasmu'],
+                                    ['name' => 'linkedin_url', 'label' => 'LinkedIn', 'icon' => 'linkedin', 'placeholder' => 'https://linkedin.com/company/komunitasmu'],
+                                    ['name' => 'website_url', 'label' => 'Website', 'icon' => 'globe', 'placeholder' => 'https://komunitasmu.id'],
+                                ];
+                            @endphp
+
+                            <div class="card border mt-4 shadow-none" id="organisasi" dusk="organization-card">
+                                <div class="card-body p-4">
+                                    <h3 class="h6 fw-semibold mb-1">Organisasi / Komunitas</h3>
+                                    <p class="text-secondary small mb-3">
+                                        Nama ini tampil sebagai pengunggah materi dan penyelenggara kegiatanmu.
+                                        Pilih <strong>Komunitas</strong> agar tampil di halaman Komunitas dan pengguna bisa bergabung.
+                                    </p>
+
+                                    <fieldset class="mb-3">
+                                        <legend class="form-label fw-medium fs-6 mb-1">Jenis <span class="text-danger">*</span></legend>
+                                        <div class="d-flex flex-wrap gap-4 @error('organization_type') is-invalid @enderror">
+                                            @foreach (\App\Enums\OrganizationType::cases() as $type)
+                                                <div class="form-check">
+                                                    <input class="form-check-input @error('organization_type') is-invalid @enderror" type="radio" name="organization_type"
+                                                        id="organization_type_{{ $type->value }}" value="{{ $type->value }}" dusk="organization-type-{{ $type->value }}"
+                                                        @checked($selectedType === $type->value) required>
+                                                    <label class="form-check-label" for="organization_type_{{ $type->value }}">{{ $type->label() }}</label>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                        @error('organization_type')
+                                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                                        @enderror
+                                    </fieldset>
+
+                                    <div class="row g-3">
+                                        <div class="col-12">
+                                            <label for="organization_name" class="form-label fw-medium">Nama Organisasi/Komunitas <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control @error('organization_name') is-invalid @enderror" id="organization_name" name="organization_name"
+                                                dusk="organization-name-input" maxlength="150" required placeholder="Contoh: Komunitas Digital Talent Bandung"
+                                                value="{{ old('organization_name', $profile->organization_name ?? $profile->institution) }}">
+                                            @error('organization_name')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                        </div>
+
+                                        <div class="col-12">
+                                            <label for="organization_description" class="form-label fw-medium">Deskripsi</label>
+                                            <textarea class="form-control @error('organization_description') is-invalid @enderror" id="organization_description" name="organization_description"
+                                                dusk="organization-description-input" rows="3" maxlength="1000" aria-describedby="organizationDescriptionHelp"
+                                                placeholder="Ceritakan visi dan kegiatan organisasi/komunitasmu">{{ old('organization_description', $profile->organization_description) }}</textarea>
+                                            @error('organization_description')
+                                                <div class="invalid-feedback">{{ $message }}</div>
+                                            @enderror
+                                            <div id="organizationDescriptionHelp" class="form-text">Opsional, maksimal 1000 karakter.</div>
+                                        </div>
+
+                                        @foreach ($socialFields as $field)
+                                            <div class="col-md-4">
+                                                <label for="{{ $field['name'] }}" class="form-label fw-medium">{{ $field['label'] }}</label>
+                                                <div class="input-group has-validation">
+                                                    <span class="input-group-text"><i class="bi bi-{{ $field['icon'] }}" aria-hidden="true"></i></span>
+                                                    <input type="url" class="form-control @error($field['name']) is-invalid @enderror" id="{{ $field['name'] }}" name="{{ $field['name'] }}"
+                                                        dusk="{{ str_replace('_', '-', $field['name']) }}-input" maxlength="2048" placeholder="{{ $field['placeholder'] }}"
+                                                        value="{{ old($field['name'], $profile->{$field['name']}) }}">
+                                                    @error($field['name'])
+                                                        <div class="invalid-feedback">{{ $message }}</div>
+                                                    @enderror
+                                                </div>
+                                            </div>
+                                        @endforeach
+
+                                        <div class="col-12">
+                                            <label for="join_url" class="form-label fw-medium">Link Gabung</label>
+                                            <div class="input-group has-validation">
+                                                <span class="input-group-text"><i class="bi bi-people" aria-hidden="true"></i></span>
+                                                <input type="url" class="form-control @error('join_url') is-invalid @enderror" id="join_url" name="join_url" dusk="join-url-input"
+                                                    maxlength="2048" placeholder="https://chat.whatsapp.com/…" aria-describedby="joinUrlHelp"
+                                                    value="{{ old('join_url', $profile->join_url) }}">
+                                                @error('join_url')
+                                                    <div class="invalid-feedback">{{ $message }}</div>
+                                                @enderror
+                                            </div>
+                                            <div id="joinUrlHelp" class="form-text">Wajib bila jenis = Komunitas. Contoh: link grup WhatsApp, Telegram, Discord, atau formulir pendaftaran.</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
 
                         <div class="d-flex justify-content-end mt-4">
                             <button type="submit" class="btn btn-primary" dusk="profile-submit">

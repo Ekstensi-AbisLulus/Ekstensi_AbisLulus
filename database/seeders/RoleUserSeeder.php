@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\EducationLevel;
 use App\Enums\Gender;
+use App\Enums\OrganizationType;
 use App\Enums\UserRole;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -22,17 +23,31 @@ class RoleUserSeeder extends Seeder
             'bio' => 'Pengelola platform AbisLulus.',
         ]);
 
+        // admin1 = Komunitas (tampil di /komunitas), admin2 = Organisasi.
         $admins = [
-            ['Rina Pratiwi', 'admin1@abislulus.test', 'Komunitas Digital Talent Bandung'],
-            ['Andi Wijaya', 'admin2@abislulus.test', 'Karier Muda Indonesia'],
+            ['Rina Pratiwi', 'admin1@abislulus.test', 'Komunitas Digital Talent Bandung', [
+                'organization_type' => OrganizationType::Community,
+                'organization_description' => 'Komunitas belajar bagi lulusan SMA/SMK dan fresh graduate di Bandung untuk mengasah skill digital, '
+                    .'berbagi info lowongan, dan saling mendampingi saat memulai karier.',
+                'instagram_url' => 'https://instagram.com/digitaltalentbdg',
+                'linkedin_url' => 'https://www.linkedin.com/company/digital-talent-bandung',
+                'website_url' => 'https://digitaltalentbandung.id',
+                'join_url' => 'https://chat.whatsapp.com/DemoDigitalTalentBandung',
+            ]],
+            ['Andi Wijaya', 'admin2@abislulus.test', 'Karier Muda Indonesia', [
+                'organization_type' => OrganizationType::Organization,
+                'organization_description' => 'Organisasi nirlaba yang menyelenggarakan pelatihan kesiapan kerja untuk anak muda Indonesia.',
+                'website_url' => 'https://kariermuda.id',
+            ]],
         ];
 
-        foreach ($admins as $i => [$name, $email, $institution]) {
+        foreach ($admins as $i => [$name, $email, $organization, $organizationProfile]) {
             $this->createUser($name, $email, UserRole::Admin, [
                 'phone' => '08120000001'.($i + 1),
-                'institution' => $institution,
-                'bio' => 'Mentor dan pengelola konten di '.$institution.'.',
-            ]);
+                'institution' => $organization,
+                'organization_name' => $organization,
+                'bio' => 'Mentor dan pengelola konten di '.$organization.'.',
+            ] + $organizationProfile);
         }
 
         $users = [

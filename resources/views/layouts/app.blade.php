@@ -11,6 +11,7 @@
             ['label' => 'E-Learning', 'route' => 'materials.index', 'active' => 'materials.*'],
             ['label' => 'Kegiatan', 'route' => 'events.index', 'active' => 'events.index'],
             ['label' => 'Artikel', 'route' => 'articles.index', 'active' => 'articles.*'],
+            ['label' => 'Komunitas', 'route' => 'communities.index', 'active' => 'communities.*'],
             ['label' => 'Tentang Kami', 'route' => 'about', 'active' => 'about'],
         ];
     @endphp

@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\CommunityController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventRegistrationController;
@@ -33,6 +34,8 @@ Route::get('/kegiatan', [EventController::class, 'index'])->name('events.index')
 Route::get('/kegiatan/{event}', [EventController::class, 'show'])->name('events.show');
 Route::get('/artikel', [ArticleController::class, 'index'])->name('articles.index');
 Route::get('/artikel/{article:slug}', [ArticleController::class, 'show'])->name('articles.show');
+Route::get('/komunitas', [CommunityController::class, 'index'])->name('communities.index');
+Route::get('/komunitas/{user}', [CommunityController::class, 'show'])->name('communities.show');
 Route::get('/tentang', [PageController::class, 'about'])->name('about');
 
 /*

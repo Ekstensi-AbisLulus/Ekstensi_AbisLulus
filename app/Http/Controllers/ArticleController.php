@@ -29,7 +29,7 @@ class ArticleController extends Controller
     {
         abort_unless($article->status === ArticleStatus::Published, 404);
 
-        $article->load('author');
+        $article->load('author.profile');
 
         $relatedArticles = Article::published()
             ->whereKeyNot($article->getKey())

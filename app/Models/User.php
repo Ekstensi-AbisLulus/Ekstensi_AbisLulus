@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\OrganizationType;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Notifications\ResetPasswordNotification;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -110,6 +112,26 @@ class User extends Authenticatable
         $organization = trim((string) $this->profile?->organization_name);
 
         return $organization !== '' ? $organization : (string) $this->name;
+    }
+
+    /**
+     * Admin aktif yang profilnya berjenis Komunitas (halaman publik /komunitas).
+     */
+    public function scopeCommunities(Builder $query): void
+    {
+        $query->where('role', UserRole::Admin)
+            ->where('status', UserStatus::Active)
+            ->whereHas('profile', fn (Builder $profile) => $profile->where('organization_type', OrganizationType::Community));
+    }
+
+    /**
+     * Versi per-objek dari scopeCommunities (pakai relasi profile yang sudah di-load).
+     */
+    public function isCommunity(): bool
+    {
+        return $this->isAdmin()
+            && $this->isActive()
+            && $this->profile?->organization_type === OrganizationType::Community;
     }
 
     /**

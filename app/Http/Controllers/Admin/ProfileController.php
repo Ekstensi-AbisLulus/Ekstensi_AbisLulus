@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -19,6 +20,19 @@ use Throwable;
  */
 class ProfileController extends Controller
 {
+    /**
+     * Field Organisasi/Komunitas yang diisi admin (kolom user_profiles).
+     */
+    private const ORGANIZATION_FIELDS = [
+        'organization_type',
+        'organization_name',
+        'organization_description',
+        'instagram_url',
+        'linkedin_url',
+        'website_url',
+        'join_url',
+    ];
+
     public function edit(Request $request): View
     {
         $user = $request->user()->load('profile');
@@ -37,22 +51,25 @@ class ProfileController extends Controller
         $this->authorize('update', $profile);
 
         $data = $request->validated();
+        // Admin: data Organisasi/Komunitas; Super Admin: field institusi seperti sebelumnya.
+        $extra = $request->isOrganizationProfile()
+            ? array_merge(array_fill_keys(self::ORGANIZATION_FIELDS, null), Arr::only($data, self::ORGANIZATION_FIELDS))
+            : ['institution' => $data['institution'] ?? null];
         $oldAvatar = $profile->avatar_path;
         $newAvatar = $request->hasFile('avatar')
             ? $request->file('avatar')->store('avatars', 'public')
             : null;
 
         try {
-            DB::transaction(function () use ($user, $data, $newAvatar) {
+            DB::transaction(function () use ($user, $data, $extra, $newAvatar) {
                 $user->update(['name' => $data['name']]);
 
                 UserProfile::updateOrCreate(
                     ['user_id' => $user->id],
                     [
                         'phone' => $data['phone'],
-                        'institution' => $data['institution'] ?? null,
                         'bio' => $data['bio'] ?? null,
-                    ] + ($newAvatar ? ['avatar_path' => $newAvatar] : []),
+                    ] + $extra + ($newAvatar ? ['avatar_path' => $newAvatar] : []),
                 );
             });
         } catch (Throwable $e) {

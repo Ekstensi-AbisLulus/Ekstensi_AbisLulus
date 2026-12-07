@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Enums\OrganizationType;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -34,7 +35,8 @@ class ProfileTest extends TestCase
         return array_merge([
             'name' => 'Rina Pratiwi',
             'phone' => '081234567890',
-            'institution' => 'Komunitas Digital Talent Bandung',
+            'organization_type' => 'organisasi',
+            'organization_name' => 'Komunitas Digital Talent Bandung',
             'bio' => 'Mentor karier untuk lulusan baru.',
         ], $overrides);
     }
@@ -95,7 +97,8 @@ class ProfileTest extends TestCase
 
         $profile = $admin->fresh()->profile;
         $this->assertSame('081234567890', $profile->phone);
-        $this->assertSame('Komunitas Digital Talent Bandung', $profile->institution);
+        $this->assertSame('Komunitas Digital Talent Bandung', $profile->organization_name);
+        $this->assertSame(OrganizationType::Organization, $profile->organization_type);
         $this->assertSame('Mentor karier untuk lulusan baru.', $profile->bio);
         $this->assertStringStartsWith('avatars/', $profile->avatar_path);
         Storage::disk('public')->assertExists($profile->avatar_path);
@@ -250,10 +253,10 @@ class ProfileTest extends TestCase
         $this->actingAs($admin)
             ->put('/admin/profil', $this->validPayload([
                 'name' => str_repeat('a', 101),
-                'institution' => str_repeat('b', 151),
+                'organization_name' => str_repeat('b', 151),
                 'bio' => str_repeat('c', 1001),
             ]))
-            ->assertSessionHasErrors(['name', 'institution', 'bio']);
+            ->assertSessionHasErrors(['name', 'organization_name', 'bio']);
     }
 
     public function test_photo_must_be_jpg_or_png_and_max_2mb(): void

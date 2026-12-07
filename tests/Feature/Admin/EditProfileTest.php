@@ -57,7 +57,8 @@ class EditProfileTest extends TestCase
             ->put('/admin/profil', [
                 'name' => 'Nama Baru Belum Tersimpan',
                 'phone' => 'abc',
-                'institution' => 'Komunitas Baru',
+                'organization_type' => 'komunitas',
+                'organization_name' => 'Komunitas Baru',
             ])
             ->assertSee('value="Nama Baru Belum Tersimpan"', false)
             ->assertSee('value="Komunitas Baru"', false)
@@ -76,7 +77,9 @@ class EditProfileTest extends TestCase
             ->put('/admin/profil', [
                 'name' => 'Nama Terbaru',
                 'phone' => '+6289876543210',
-                'institution' => 'Komunitas Baru',
+                'organization_type' => 'komunitas',
+                'organization_name' => 'Komunitas Baru',
+                'join_url' => 'https://chat.whatsapp.com/komunitas-baru',
                 'bio' => 'Bio baru.',
             ])
             ->assertOk()
@@ -89,7 +92,9 @@ class EditProfileTest extends TestCase
         $this->assertDatabaseHas('user_profiles', [
             'user_id' => $admin->id,
             'phone' => '+6289876543210',
-            'institution' => 'Komunitas Baru',
+            'organization_type' => 'komunitas',
+            'organization_name' => 'Komunitas Baru',
+            'join_url' => 'https://chat.whatsapp.com/komunitas-baru',
             'bio' => 'Bio baru.',
         ]);
 
@@ -107,6 +112,8 @@ class EditProfileTest extends TestCase
                 'id' => $other->id,
                 'name' => 'Diubah',
                 'phone' => '082222222222',
+                'organization_type' => 'organisasi',
+                'organization_name' => 'Organisasi Diubah',
             ])
             ->assertSessionHasNoErrors();
 
