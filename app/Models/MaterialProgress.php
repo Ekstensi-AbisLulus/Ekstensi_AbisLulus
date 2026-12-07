@@ -51,4 +51,29 @@ class MaterialProgress extends Model
     {
         return $this->completed_at !== null;
     }
+
+    /**
+     * Persentase video yang sudah ditonton (0–100). Durasi diambil dari baris progres,
+     * atau dari durasi materi yang diisi admin bila kosong. Fitur progres video (A1)
+     * sebaiknya memakai helper ini agar angka di riwayat & pemutar sama.
+     */
+    public function percent(): int
+    {
+        if ($this->isCompleted()) {
+            return 100;
+        }
+
+        $duration = $this->duration_seconds ?? $this->material?->duration_seconds;
+
+        if (! $duration) {
+            return 0;
+        }
+
+        return (int) min(100, round($this->max_watched_seconds / $duration * 100));
+    }
+
+    public function statusLabel(): string
+    {
+        return $this->isCompleted() ? 'Selesai' : 'Sedang ditonton';
+    }
 }

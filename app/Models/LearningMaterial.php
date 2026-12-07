@@ -49,6 +49,14 @@ class LearningMaterial extends Model
         return $this->belongsTo(Course::class);
     }
 
+    /**
+     * Kursus induk termasuk yang sudah di-soft-delete (untuk riwayat pengguna).
+     */
+    public function courseWithTrashed(): BelongsTo
+    {
+        return $this->belongsTo(Course::class, 'course_id')->withTrashed();
+    }
+
     public function progress(): HasMany
     {
         return $this->hasMany(MaterialProgress::class, 'material_id');
@@ -57,6 +65,14 @@ class LearningMaterial extends Model
     public function quizzes(): HasMany
     {
         return $this->hasMany(Quiz::class, 'material_id');
+    }
+
+    /**
+     * Kuis materi termasuk yang sudah di-soft-delete (untuk riwayat pengguna).
+     */
+    public function quizzesWithTrashed(): HasMany
+    {
+        return $this->hasMany(Quiz::class, 'material_id')->withTrashed();
     }
 
     public function reviews(): HasMany
@@ -94,7 +110,10 @@ class LearningMaterial extends Model
             return true;
         }
 
-        return $this->course !== null && $this->course->is_published;
+        // Pakai relasi yang sudah di-eager-load (mis. di riwayat) agar tidak N+1.
+        $course = $this->relationLoaded('courseWithTrashed') ? $this->courseWithTrashed : $this->course;
+
+        return $course !== null && ! $course->trashed() && $course->is_published;
     }
 
     /**

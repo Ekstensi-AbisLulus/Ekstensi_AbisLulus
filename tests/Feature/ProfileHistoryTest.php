@@ -8,6 +8,7 @@ use App\Enums\EventStatus;
 use App\Enums\RegistrationStatus;
 use App\Models\CareerEvent;
 use App\Models\LearningMaterial;
+use App\Models\MaterialProgress;
 use App\Models\Quiz;
 use App\Models\QuizAttempt;
 use App\Models\User;
@@ -30,6 +31,11 @@ class ProfileHistoryTest extends TestCase
         $otherUser = User::factory()->create();
         $material = LearningMaterial::factory()->create(['title' => 'Materi Milik User']);
         $quiz = Quiz::factory()->create(['material_id' => $material->id, 'title' => 'Kuis Milik User']);
+        MaterialProgress::factory()->create(['user_id' => $user->id, 'material_id' => $material->id]);
+        MaterialProgress::factory()->create([
+            'user_id' => $otherUser->id,
+            'material_id' => LearningMaterial::factory()->create(['title' => 'Materi Orang Lain'])->id,
+        ]);
         QuizAttempt::create([
             'user_id' => $user->id,
             'quiz_id' => $quiz->id,
@@ -65,6 +71,8 @@ class ProfileHistoryTest extends TestCase
         $this->actingAs($user)->get(route('profile.history.elearning'))
             ->assertOk()
             ->assertSee('Kuis Milik User')
+            ->assertSee('class="badge text-bg-success">85</span>', false)
+            ->assertDontSee('Materi Orang Lain')
             ->assertDontSee('class="badge text-bg-danger">20</span>', false);
         $this->get(route('profile.history.events'))
             ->assertOk()
@@ -106,17 +114,20 @@ class ProfileHistoryTest extends TestCase
             ->assertDontSee('Buka Link');
     }
 
-    public function test_all_attempts_are_displayed_newest_first_with_score_badges(): void
+    // Halaman kini berbasis material_progress: satu baris per materi, kuis menampilkan nilai TERAKHIR saja.
+    public function test_only_latest_completed_score_per_material_is_displayed(): void
     {
         $user = User::factory()->create();
-        $quiz = Quiz::factory()->create(['title' => 'Kuis Berulang']);
-        foreach ([40, 60, 90] as $index => $score) {
+        $material = LearningMaterial::factory()->create(['title' => 'Materi Berulang']);
+        $quiz = Quiz::factory()->create(['material_id' => $material->id, 'title' => 'Kuis Berulang']);
+        MaterialProgress::factory()->create(['user_id' => $user->id, 'material_id' => $material->id]);
+        foreach ([90, 60, 40] as $index => $score) {
             QuizAttempt::create([
                 'user_id' => $user->id,
                 'quiz_id' => $quiz->id,
                 'score' => $score,
-                'correct_count' => $index + 1,
-                'incorrect_count' => 5 - ($index + 1),
+                'correct_count' => 3,
+                'incorrect_count' => 2,
                 'started_at' => now()->subDays(3 - $index),
                 'completed_at' => now()->subDays(3 - $index),
             ]);
@@ -125,17 +136,49 @@ class ProfileHistoryTest extends TestCase
         $this->actingAs($user)->get(route('profile.history.elearning'))
             ->assertOk()
             ->assertSee('Kuis Berulang')
+            ->assertSee('class="badge text-bg-danger">40</span>', false)
+            ->assertDontSee('class="badge text-bg-warning">60</span>', false)
+            ->assertDontSee('class="badge text-bg-success">90</span>', false);
+    }
+
+    public function test_score_badge_colors_follow_thresholds(): void
+    {
+        $user = User::factory()->create();
+        foreach ([['Materi A', 90, 3], ['Materi B', 60, 2], ['Materi C', 40, 1]] as [$title, $score, $hoursAgo]) {
+            $material = LearningMaterial::factory()->create(['title' => $title]);
+            $quiz = Quiz::factory()->create(['material_id' => $material->id]);
+            MaterialProgress::factory()->create([
+                'user_id' => $user->id,
+                'material_id' => $material->id,
+                'last_seen_at' => now()->subHours($hoursAgo),
+            ]);
+            QuizAttempt::create([
+                'user_id' => $user->id,
+                'quiz_id' => $quiz->id,
+                'score' => $score,
+                'correct_count' => 1,
+                'incorrect_count' => 1,
+                'started_at' => now()->subDay(),
+                'completed_at' => now()->subDay(),
+            ]);
+        }
+
+        // Urut berdasarkan materi yang terakhir dibuka (last_seen_at terbaru di atas).
+        $this->actingAs($user)->get(route('profile.history.elearning'))
+            ->assertOk()
             ->assertSeeInOrder([
-                'class="badge text-bg-success">90</span>',
-                'class="badge text-bg-warning">60</span>',
                 'class="badge text-bg-danger">40</span>',
+                'class="badge text-bg-warning">60</span>',
+                'class="badge text-bg-success">90</span>',
             ], false);
     }
 
     public function test_unfinished_attempts_are_not_displayed(): void
     {
         $user = User::factory()->create();
-        $quiz = Quiz::factory()->create(['title' => 'Kuis Belum Selesai']);
+        $material = LearningMaterial::factory()->create(['title' => 'Materi Wawancara Kerja']);
+        $quiz = Quiz::factory()->create(['material_id' => $material->id, 'title' => 'Kuis Belum Selesai']);
+        MaterialProgress::factory()->create(['user_id' => $user->id, 'material_id' => $material->id]);
         QuizAttempt::create([
             'user_id' => $user->id,
             'quiz_id' => $quiz->id,
@@ -148,8 +191,10 @@ class ProfileHistoryTest extends TestCase
 
         $this->actingAs($user)->get(route('profile.history.elearning'))
             ->assertOk()
+            ->assertSee('Materi Wawancara Kerja')
             ->assertDontSee('Kuis Belum Selesai')
-            ->assertSee('Belum ada riwayat aktivitas');
+            ->assertSee('Belum dikerjakan')
+            ->assertDontSee('dusk="score-badge"', false);
     }
 
     public function test_learning_history_can_be_searched_by_quiz_or_material_title(): void
@@ -159,6 +204,7 @@ class ProfileHistoryTest extends TestCase
         $interview = LearningMaterial::factory()->create(['title' => 'Persiapan Wawancara']);
         foreach ([[$cv, 'Kuis Dokumen'], [$interview, 'Kuis Interview']] as [$material, $title]) {
             $quiz = Quiz::factory()->create(['material_id' => $material->id, 'title' => $title]);
+            MaterialProgress::factory()->create(['user_id' => $user->id, 'material_id' => $material->id]);
             QuizAttempt::create([
                 'user_id' => $user->id,
                 'quiz_id' => $quiz->id,
@@ -182,7 +228,7 @@ class ProfileHistoryTest extends TestCase
 
         $this->get(route('profile.history.elearning', ['q' => 'tidak-ada']))
             ->assertOk()
-            ->assertSee('Tidak ada kuis atau materi dengan judul');
+            ->assertSee('Tidak ada materi, kursus, atau kuis dengan judul');
     }
 
     public function test_event_history_can_be_searched_by_title(): void

@@ -11,14 +11,16 @@
                 <div class="card profile-card border-0 shadow-sm rounded-4">
                     <div class="card-body p-4">
                         <h1 class="h5 fw-semibold mb-1">Aktivitas E-Learning</h1>
-                        <p class="text-secondary small mb-4">Semua percobaan kuis yang pernah kamu kerjakan.</p>
+                        <p class="text-secondary small mb-4">Materi yang pernah kamu tonton beserta progres dan hasil kuisnya.</p>
 
-                        {{-- Pencarian berdasarkan judul kuis atau materi --}}
+                        @include('profile.history._summary')
+
+                        {{-- Pencarian berdasarkan judul materi, kursus, atau kuis --}}
                         <form method="GET" action="{{ route('profile.history.elearning') }}" class="d-flex flex-wrap gap-2 mb-3" role="search">
                             <div class="input-group history-search">
                                 <span class="input-group-text bg-white"><i class="bi bi-search" aria-hidden="true"></i></span>
                                 <input type="search" name="q" dusk="history-search-input" value="{{ $search }}" class="form-control border-start-0"
-                                    placeholder="Cari judul kuis atau materi…" aria-label="Cari judul kuis atau materi" maxlength="100">
+                                    placeholder="Cari judul materi, kursus, atau kuis…" aria-label="Cari judul materi, kursus, atau kuis" maxlength="100">
                             </div>
                             <button type="submit" class="btn btn-primary" dusk="history-search-submit">Cari</button>
                             @if ($search !== '')
@@ -26,75 +28,116 @@
                             @endif
                         </form>
 
-                        @if ($attempts->isEmpty())
+                        @if ($progress->isEmpty())
                             <div class="text-center text-secondary py-5 history-empty" dusk="history-empty">
                                 @if ($search !== '')
                                     <i class="bi bi-inbox d-block mb-2" aria-hidden="true"></i>
                                     <p class="fw-semibold text-body mb-1">Belum ada riwayat aktivitas</p>
-                                    <p class="small mb-0">Tidak ada kuis atau materi dengan judul “{{ $search }}”.</p>
+                                    <p class="small mb-0">Tidak ada materi, kursus, atau kuis dengan judul “{{ $search }}”.</p>
                                 @else
                                     <i class="bi bi-journal-x d-block mb-2" aria-hidden="true"></i>
                                     <p class="fw-semibold text-body mb-1">Belum ada riwayat aktivitas</p>
-                                    <p class="small mb-3">Kuis yang kamu kerjakan akan muncul di sini.</p>
+                                    <p class="small mb-3">Materi yang kamu tonton akan muncul di sini.</p>
                                     @if (Route::has('materials.index'))
                                         <a href="{{ route('materials.index') }}" class="btn btn-primary" dusk="explore-button">Jelajahi E-Learning</a>
                                     @endif
                                 @endif
                             </div>
                         @else
-                            <div class="table-responsive">
-                                <table class="table table-hover align-middle mb-0 history-table" dusk="history-table">
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Materi</th>
-                                            <th scope="col">Kuis</th>
-                                            <th scope="col" class="text-center">Nilai</th>
-                                            <th scope="col" class="text-center">Benar/Salah</th>
-                                            <th scope="col">Tanggal selesai</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach ($attempts as $attempt)
-                                            @php
-                                                $material = $attempt->quiz?->material;
-                                                $score = (float) $attempt->score;
-                                                $scoreClass = $score >= 70 ? 'text-bg-success' : ($score >= 50 ? 'text-bg-warning' : 'text-bg-danger');
-                                            @endphp
-                                            <tr dusk="attempt-row-{{ $attempt->id }}">
-                                                <td>
-                                                    <div class="d-flex align-items-center gap-2" style="min-width: 220px">
-                                                        @include('admin.history.partials.thumb', ['url' => $material?->thumbnail_url, 'alt' => $material ? 'Thumbnail '.$material->title : ''])
-                                                        <span class="fw-medium">
-                                                            @if ($material && Route::has('materials.show'))
-                                                                <a href="{{ route('materials.show', $material) }}" class="link-body-emphasis text-decoration-none" dusk="material-link">{{ $material->title }}</a>
-                                                            @else
-                                                                <span class="text-secondary">{{ $material?->title ?? 'Materi tidak tersedia' }}</span>
-                                                            @endif
-                                                        </span>
-                                                    </div>
-                                                </td>
-                                                <td class="text-secondary">
-                                                    @if ($attempt->quiz && Route::has('quizzes.show'))
-                                                        <a href="{{ route('quizzes.show', $attempt->quiz) }}" class="link-secondary text-decoration-none">{{ $attempt->quiz->title }}</a>
-                                                    @else
-                                                        {{ $attempt->quiz?->title ?? 'Kuis tidak tersedia' }}
-                                                    @endif
-                                                </td>
-                                                <td class="text-center"><span dusk="score-badge" class="badge {{ $scoreClass }}">{{ rtrim(rtrim(number_format($score, 2, '.', ''), '0'), '.') }}</span></td>
-                                                <td class="text-center text-nowrap">{{ $attempt->correct_count }}/{{ $attempt->incorrect_count }}</td>
-                                                <td class="text-nowrap">{{ $attempt->completed_at?->locale('id')->translatedFormat('d F Y, H:i') ?? '—' }}</td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
+                            @foreach ($groups as $groupKey => $items)
+                                @php
+                                    $course = $items->first()->material?->courseWithTrashed;
+                                @endphp
+                                <div class="mb-4" dusk="course-group-{{ $groupKey }}">
+                                    <h2 class="h6 fw-semibold mb-2 d-flex flex-wrap align-items-center gap-1">
+                                        <i class="bi bi-collection-play text-primary me-1" aria-hidden="true"></i>
+                                        @if ($course)
+                                            <span>{{ $course->title }}</span>
+                                            @if ($course->trashed())
+                                                @include('profile.history._deleted-badge')
+                                            @endif
+                                        @else
+                                            <span class="text-secondary">Materi tanpa kursus</span>
+                                        @endif
+                                    </h2>
 
-                            @if ($attempts->hasPages())
+                                    <div class="table-responsive">
+                                        <table class="table table-hover align-middle mb-0 history-table" dusk="history-table">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Materi</th>
+                                                    <th scope="col" style="min-width: 160px">Progres</th>
+                                                    <th scope="col">Terakhir dibuka</th>
+                                                    <th scope="col">Kuis</th>
+                                                    <th scope="col" class="text-end">Aksi</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($items as $item)
+                                                    @php
+                                                        $material = $item->material;
+                                                        $percent = $item->percent();
+                                                        $attempt = $material ? ($latestAttempts[$material->id] ?? null) : null;
+                                                        $quiz = $attempt ? $material->quizzesWithTrashed->firstWhere('id', $attempt->quiz_id) : null;
+                                                        $score = $attempt ? (float) $attempt->score : null;
+                                                        $scoreClass = $score === null ? '' : ($score >= 70 ? 'text-bg-success' : ($score >= 50 ? 'text-bg-warning' : 'text-bg-danger'));
+                                                    @endphp
+                                                    <tr dusk="progress-row-{{ $item->id }}">
+                                                        <td>
+                                                            <div class="d-flex align-items-center gap-2" style="min-width: 220px">
+                                                                @include('admin.history.partials.thumb', ['url' => $material?->thumbnail_url, 'alt' => $material ? 'Thumbnail '.$material->title : ''])
+                                                                <span class="fw-medium">
+                                                                    {{ $material?->title ?? 'Materi tidak tersedia' }}
+                                                                    @if ($material?->trashed())
+                                                                        @include('profile.history._deleted-badge')
+                                                                    @endif
+                                                                </span>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <div class="d-flex align-items-center gap-2">
+                                                                <div class="progress flex-grow-1" role="progressbar" aria-label="Progres menonton" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px">
+                                                                    <div class="progress-bar {{ $item->isCompleted() ? 'bg-success' : '' }}" style="width: {{ $percent }}%"></div>
+                                                                </div>
+                                                                <span class="small text-nowrap" dusk="progress-percent">{{ $percent }}%</span>
+                                                            </div>
+                                                            <span class="badge {{ $item->isCompleted() ? 'text-bg-success' : 'text-bg-primary' }} mt-1" dusk="progress-badge">{{ $item->statusLabel() }}</span>
+                                                        </td>
+                                                        <td class="text-nowrap small">{{ $item->last_seen_at?->locale('id')->translatedFormat('d F Y, H:i') ?? '—' }}</td>
+                                                        <td>
+                                                            @if ($attempt)
+                                                                <span dusk="score-badge" class="badge {{ $scoreClass }}">{{ rtrim(rtrim(number_format($score, 2, '.', ''), '0'), '.') }}</span>
+                                                                <div class="small text-secondary">
+                                                                    {{ $quiz?->title }}
+                                                                    @if ($quiz?->trashed())
+                                                                        @include('profile.history._deleted-badge')
+                                                                    @endif
+                                                                </div>
+                                                            @else
+                                                                <span class="small text-secondary" dusk="quiz-not-done">Belum dikerjakan</span>
+                                                            @endif
+                                                        </td>
+                                                        <td class="text-end">
+                                                            @if ($material && $material->isVisible() && Route::has('materials.show'))
+                                                                <a href="{{ route('materials.show', $material) }}" class="btn btn-sm btn-outline-primary text-nowrap" dusk="continue-button">Lanjutkan</a>
+                                                            @else
+                                                                <span class="text-secondary" dusk="no-continue">—</span>
+                                                            @endif
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endforeach
+
+                            @if ($progress->hasPages())
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4" dusk="history-pagination">
                                     <p class="small text-secondary mb-0">
-                                        Menampilkan {{ $attempts->firstItem() }}–{{ $attempts->lastItem() }} dari {{ $attempts->total() }}
+                                        Menampilkan {{ $progress->firstItem() }}–{{ $progress->lastItem() }} dari {{ $progress->total() }}
                                     </p>
-                                    {{ $attempts->onEachSide(1)->links('partials.pagination') }}
+                                    {{ $progress->onEachSide(1)->links('partials.pagination') }}
                                 </div>
                             @endif
                         @endif

@@ -11,7 +11,9 @@
                 <div class="card profile-card border-0 shadow-sm rounded-4">
                     <div class="card-body p-4">
                         <h1 class="h5 fw-semibold mb-1">Aktivitas Kegiatan</h1>
-                        <p class="text-secondary small mb-4">Riwayat pendaftaran career event-mu.</p>
+                        <p class="text-secondary small mb-4">Riwayat pendaftaran dan kehadiran career event-mu.</p>
+
+                        @include('profile.history._summary')
 
                         {{-- Pencarian berdasarkan judul kegiatan --}}
                         <form method="GET" action="{{ route('profile.history.events') }}" class="d-flex flex-wrap gap-2 mb-3" role="search">
@@ -50,7 +52,8 @@
                                             <th scope="col">Judul kegiatan</th>
                                             <th scope="col">Kategori</th>
                                             <th scope="col">Jadwal</th>
-                                            <th scope="col">Status</th>
+                                            <th scope="col">Pendaftaran</th>
+                                            <th scope="col">Kehadiran</th>
                                             <th scope="col" class="text-center">Tautan</th>
                                         </tr>
                                     </thead>
@@ -63,16 +66,24 @@
                                                     'registered' => 'text-bg-primary',
                                                     'attended' => 'text-bg-success',
                                                     'cancelled' => 'text-bg-secondary',
+                                                    'absent' => 'text-bg-danger',
                                                     default => 'text-bg-light',
                                                 };
+                                                $attendance = $registration->attendanceStatus();
                                                 $canOpenMeeting = $event
+                                                    && ! $event->trashed()
                                                     && $status === \App\Enums\RegistrationStatus::Registered
                                                     && $event->end_at->isFuture()
                                                     && ! in_array($event->status, [\App\Enums\EventStatus::Completed, \App\Enums\EventStatus::Cancelled], true);
                                             @endphp
                                             <tr dusk="registration-row-{{ $registration->id }}">
                                                 <td>@include('admin.history.partials.thumb', ['url' => $event?->thumbnail_url, 'alt' => $event ? 'Sampul '.$event->title : ''])</td>
-                                                <td class="fw-medium">{{ $event?->title ?? 'Kegiatan tidak tersedia' }}</td>
+                                                <td class="fw-medium">
+                                                    {{ $event?->title ?? 'Kegiatan tidak tersedia' }}
+                                                    @if ($event?->trashed())
+                                                        @include('profile.history._deleted-badge')
+                                                    @endif
+                                                </td>
                                                 <td>{{ $event?->category?->label() ?? '—' }}</td>
                                                 <td class="text-nowrap">
                                                     @if ($event)
@@ -81,7 +92,8 @@
                                                         —
                                                     @endif
                                                 </td>
-                                                <td><span class="badge {{ $statusClass }}">{{ $status?->label() ?? '—' }}</span></td>
+                                                <td><span class="badge {{ $statusClass }}" dusk="registration-status">{{ $status?->label() ?? '—' }}</span></td>
+                                                <td><span class="badge {{ $attendance->badgeClass() }}" dusk="attendance-status">{{ $attendance->label() }}</span></td>
                                                 <td class="text-center">
                                                     @if ($canOpenMeeting)
                                                         <a href="{{ $event->meeting_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary text-nowrap" dusk="meeting-link">Buka Link</a>
