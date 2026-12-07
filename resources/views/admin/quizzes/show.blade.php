@@ -20,6 +20,11 @@
                     <i class="bi bi-pencil me-1" aria-hidden="true"></i>Ubah Kuis
                 </a>
             @endcan
+            @can('delete', $quiz)
+                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deleteQuizModal" dusk="quiz-delete-button">
+                    <i class="bi bi-trash me-1" aria-hidden="true"></i>Hapus Kuis
+                </button>
+            @endcan
             <a href="{{ route('admin.quizzes.index') }}" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Kembali ke Daftar
             </a>
@@ -179,4 +184,8 @@
             @endif
         @endif
     </div>
+
+    @can('delete', $quiz)
+        @include('admin.quizzes._delete-modal', ['quiz' => $quiz, 'modalId' => 'deleteQuizModal', 'attemptsCount' => $stats['attempts']])
+    @endcan
 @endsection

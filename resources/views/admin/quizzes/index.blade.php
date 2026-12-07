@@ -88,6 +88,18 @@
                                                 <i class="bi bi-pencil" aria-hidden="true"></i>
                                             </a>
                                         @endcan
+                                        @can('delete', $quiz)
+                                            <button
+                                                type="button"
+                                                class="btn-icon btn-icon-delete" dusk="quiz-delete-{{ $quiz->id }}"
+                                                title="Hapus Kuis"
+                                                aria-label="Hapus {{ $quiz->title }}"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#deleteQuizModal-{{ $quiz->id }}"
+                                            >
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>
@@ -95,6 +107,12 @@
                     </tbody>
                 </table>
             </div>
+
+            @foreach ($quizzes as $quiz)
+                @can('delete', $quiz)
+                    @include('admin.quizzes._delete-modal', ['quiz' => $quiz, 'modalId' => 'deleteQuizModal-'.$quiz->id, 'attemptsCount' => $quiz->attempts_count])
+                @endcan
+            @endforeach
 
             @if ($quizzes->hasPages())
                 <div class="p-3 border-top">

@@ -167,8 +167,14 @@ class QuizController extends Controller
 
     public function destroy(Quiz $quiz): RedirectResponse
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-17
-        return $this->notAvailable('PBI-17');
+        Gate::authorize('delete', $quiz);
+
+        // Soft delete saja: soal, opsi, percobaan, dan jawaban tetap ada untuk riwayat pengguna.
+        $quiz->delete();
+
+        return redirect()
+            ->route('admin.quizzes.index')
+            ->with('success', 'Kuis berhasil dihapus.');
     }
 
     /**
