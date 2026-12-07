@@ -8,10 +8,15 @@
             @include('profile.partials.history-sidebar')
 
             <section class="col-lg-8 col-xl-9">
-                <div class="card profile-card border-0 shadow-sm rounded-4">
+                <div class="card profile-card user-history border-0 shadow-sm rounded-4">
                     <div class="card-body p-4">
-                        <h1 class="h5 fw-semibold mb-1">Aktivitas E-Learning</h1>
-                        <p class="text-secondary small mb-4">Materi yang pernah kamu tonton beserta progres dan hasil kuisnya.</p>
+                        <div class="d-flex align-items-center gap-3 mb-4">
+                            <span class="history-stat-icon bg-primary-subtle text-primary-emphasis" aria-hidden="true"><i class="bi bi-play-circle"></i></span>
+                            <div>
+                                <h1 class="h5 fw-semibold mb-1">Aktivitas E-Learning</h1>
+                                <p class="text-secondary small mb-0">Materi yang pernah kamu tonton beserta progres dan hasil kuisnya.</p>
+                            </div>
+                        </div>
 
                         @include('profile.history._summary')
 
@@ -49,8 +54,8 @@
                                     $course = $items->first()->material?->courseWithTrashed;
                                 @endphp
                                 <div class="mb-4" dusk="course-group-{{ $groupKey }}">
-                                    <h2 class="h6 fw-semibold mb-2 d-flex flex-wrap align-items-center gap-1">
-                                        <i class="bi bi-collection-play text-primary me-1" aria-hidden="true"></i>
+                                    <h2 class="h6 fw-semibold history-group-title">
+                                        <i class="bi bi-collection-play text-primary" aria-hidden="true"></i>
                                         @if ($course)
                                             <span>{{ $course->title }}</span>
                                             @if ($course->trashed())
@@ -59,8 +64,10 @@
                                         @else
                                             <span class="text-secondary">Materi tanpa kursus</span>
                                         @endif
+                                        <span class="badge rounded-pill bg-light text-secondary border fw-normal">{{ $items->count() }} materi</span>
                                     </h2>
 
+                                    <div class="history-table-wrap">
                                     <div class="table-responsive">
                                         <table class="table table-hover align-middle mb-0 history-table" dusk="history-table">
                                             <thead>
@@ -99,27 +106,34 @@
                                                                 <div class="progress flex-grow-1" role="progressbar" aria-label="Progres menonton" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px">
                                                                     <div class="progress-bar {{ $item->isCompleted() ? 'bg-success' : '' }}" style="width: {{ $percent }}%"></div>
                                                                 </div>
-                                                                <span class="small text-nowrap" dusk="progress-percent">{{ $percent }}%</span>
+                                                                <span class="small fw-semibold text-nowrap" dusk="progress-percent">{{ $percent }}%</span>
                                                             </div>
-                                                            <span class="badge {{ $item->isCompleted() ? 'text-bg-success' : 'text-bg-primary' }} mt-1" dusk="progress-badge">{{ $item->statusLabel() }}</span>
+                                                            <span class="badge {{ $item->isCompleted() ? 'text-bg-success' : 'text-bg-primary' }} mt-1" dusk="progress-badge"><i class="bi {{ $item->isCompleted() ? 'bi-check-circle-fill' : 'bi-play-fill' }} me-1" aria-hidden="true"></i>{{ $item->statusLabel() }}</span>
                                                         </td>
-                                                        <td class="text-nowrap small">{{ $item->last_seen_at?->locale('id')->translatedFormat('d F Y, H:i') ?? '—' }}</td>
+                                                        <td class="text-nowrap small">
+                                                            @if ($item->last_seen_at)
+                                                                <div>{{ $item->last_seen_at->locale('id')->translatedFormat('d F Y') }}</div>
+                                                                <div class="text-secondary">{{ $item->last_seen_at->format('H:i') }}</div>
+                                                            @else
+                                                                <span class="text-secondary">—</span>
+                                                            @endif
+                                                        </td>
                                                         <td>
                                                             @if ($attempt)
                                                                 <span dusk="score-badge" class="badge {{ $scoreClass }}">{{ rtrim(rtrim(number_format($score, 2, '.', ''), '0'), '.') }}</span>
-                                                                <div class="small text-secondary">
+                                                                <div class="small text-secondary mt-1">
                                                                     {{ $quiz?->title }}
                                                                     @if ($quiz?->trashed())
                                                                         @include('profile.history._deleted-badge')
                                                                     @endif
                                                                 </div>
                                                             @else
-                                                                <span class="small text-secondary" dusk="quiz-not-done">Belum dikerjakan</span>
+                                                                <span class="small text-secondary fst-italic" dusk="quiz-not-done">Belum dikerjakan</span>
                                                             @endif
                                                         </td>
                                                         <td class="text-end">
                                                             @if ($material && $material->isVisible() && Route::has('materials.show'))
-                                                                <a href="{{ route('materials.show', $material) }}" class="btn btn-sm btn-outline-primary text-nowrap" dusk="continue-button">Lanjutkan</a>
+                                                                <a href="{{ route('materials.show', $material) }}" class="btn btn-sm btn-outline-primary text-nowrap" dusk="continue-button"><i class="bi bi-play-fill me-1" aria-hidden="true"></i>Lanjutkan</a>
                                                             @else
                                                                 <span class="text-secondary" dusk="no-continue">—</span>
                                                             @endif
@@ -128,6 +142,7 @@
                                                 @endforeach
                                             </tbody>
                                         </table>
+                                    </div>
                                     </div>
                                 </div>
                             @endforeach

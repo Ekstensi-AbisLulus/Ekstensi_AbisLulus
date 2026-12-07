@@ -516,6 +516,57 @@ $auth-accent: #F59E0B; // oranye ilustrasi
 
 .history-empty > .bi { font-size: 3rem; color: $gray-400; }
 
+// --- Riwayat aktivitas pengguna (profil) ---
+// $success/$info gagal ambang kontras Bootstrap sehingga text-bg-* memberi teks hitam;
+// di halaman riwayat pengguna teksnya dipaksa putih agar seragam dengan badge lain.
+.user-history {
+    .badge {
+        font-weight: 600;
+        padding: .4em .65em;
+
+        &.text-bg-success,
+        &.text-bg-info { color: $white !important; }
+    }
+
+    .history-stat {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        height: 100%;
+        padding: .9rem 1rem;
+        border: 1px solid $gray-200;
+        border-radius: $border-radius-lg;
+        background-color: $white;
+    }
+
+    .history-stat-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+
+    .history-table-wrap {
+        border: 1px solid $gray-200;
+        border-radius: $border-radius-lg;
+        overflow: hidden;
+
+        .table > :last-child > tr:last-child > * { border-bottom: 0; }
+    }
+
+    .history-group-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .4rem;
+        margin-bottom: .75rem;
+    }
+}
+
 // --- Layout panel ---
 a[href],
 button:not(:disabled),

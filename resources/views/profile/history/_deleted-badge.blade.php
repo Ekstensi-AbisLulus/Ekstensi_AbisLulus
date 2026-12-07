@@ -1,1 +1,1 @@
-<span class="badge text-bg-secondary bg-opacity-50 fw-normal ms-1" dusk="deleted-badge">Konten sudah dihapus</span>
+<span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle fw-normal ms-1" dusk="deleted-badge"><i class="bi bi-trash3 me-1" aria-hidden="true"></i>Konten sudah dihapus</span>

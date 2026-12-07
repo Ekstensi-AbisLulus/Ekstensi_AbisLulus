@@ -8,10 +8,15 @@
             @include('profile.partials.history-sidebar')
 
             <section class="col-lg-8 col-xl-9">
-                <div class="card profile-card border-0 shadow-sm rounded-4">
+                <div class="card profile-card user-history border-0 shadow-sm rounded-4">
                     <div class="card-body p-4">
-                        <h1 class="h5 fw-semibold mb-1">Aktivitas Kegiatan</h1>
-                        <p class="text-secondary small mb-4">Riwayat pendaftaran dan kehadiran career event-mu.</p>
+                        <div class="d-flex align-items-center gap-3 mb-4">
+                            <span class="history-stat-icon bg-info-subtle text-info-emphasis" aria-hidden="true"><i class="bi bi-calendar-event"></i></span>
+                            <div>
+                                <h1 class="h5 fw-semibold mb-1">Aktivitas Kegiatan</h1>
+                                <p class="text-secondary small mb-0">Riwayat pendaftaran dan kehadiran career event-mu.</p>
+                            </div>
+                        </div>
 
                         @include('profile.history._summary')
 
@@ -44,6 +49,7 @@
                                 @endif
                             </div>
                         @else
+                            <div class="history-table-wrap">
                             <div class="table-responsive">
                                 <table class="table table-hover align-middle mb-0 history-table" dusk="history-table">
                                     <thead>
@@ -78,25 +84,31 @@
                                             @endphp
                                             <tr dusk="registration-row-{{ $registration->id }}">
                                                 <td>@include('admin.history.partials.thumb', ['url' => $event?->thumbnail_url, 'alt' => $event ? 'Sampul '.$event->title : ''])</td>
-                                                <td class="fw-medium">
+                                                <td class="fw-medium" style="min-width: 200px">
                                                     {{ $event?->title ?? 'Kegiatan tidak tersedia' }}
                                                     @if ($event?->trashed())
                                                         @include('profile.history._deleted-badge')
                                                     @endif
                                                 </td>
-                                                <td>{{ $event?->category?->label() ?? '—' }}</td>
-                                                <td class="text-nowrap">
+                                                <td>
+                                                    @if ($event?->category)
+                                                        <span class="badge rounded-pill bg-light text-secondary border fw-normal">{{ $event->category->label() }}</span>
+                                                    @else
+                                                        <span class="text-secondary">—</span>
+                                                    @endif
+                                                </td>
+                                                <td class="text-nowrap small">
                                                     @if ($event)
                                                         {{ $event->start_at->locale('id')->translatedFormat('d F Y, H:i') }}–{{ $event->end_at->locale('id')->translatedFormat('H:i') }}
                                                     @else
-                                                        —
+                                                        <span class="text-secondary">—</span>
                                                     @endif
                                                 </td>
                                                 <td><span class="badge {{ $statusClass }}" dusk="registration-status">{{ $status?->label() ?? '—' }}</span></td>
                                                 <td><span class="badge {{ $attendance->badgeClass() }}" dusk="attendance-status">{{ $attendance->label() }}</span></td>
                                                 <td class="text-center">
                                                     @if ($canOpenMeeting)
-                                                        <a href="{{ $event->meeting_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary text-nowrap" dusk="meeting-link">Buka Link</a>
+                                                        <a href="{{ $event->meeting_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary text-nowrap" dusk="meeting-link"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Buka Link</a>
                                                     @else
                                                         <span class="text-secondary" dusk="no-meeting-link">—</span>
                                                     @endif
@@ -105,6 +117,7 @@
                                         @endforeach
                                     </tbody>
                                 </table>
+                            </div>
                             </div>
 
                             @if ($registrations->hasPages())
