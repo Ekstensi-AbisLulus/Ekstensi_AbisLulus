@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Course;
 use App\Models\LearningMaterial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,9 +43,11 @@ class MaterialUpdateTest extends TestCase
             ->assertSee('Batalkan Perubahan?');
     }
 
+    // Sprint 2: kursus & durasi wajib diisi saat mengubah materi.
     public function test_admin_can_update_own_material_and_changes_persist_in_database(): void
     {
         $admin = User::factory()->admin()->create();
+        $course = Course::factory()->for($admin, 'admin')->create();
         $material = LearningMaterial::factory()->for($admin, 'admin')->create([
             'title' => 'Judul Awal',
             'description' => 'Deskripsi awal.',
@@ -55,6 +58,9 @@ class MaterialUpdateTest extends TestCase
 
         $response = $this->actingAs($admin)
             ->put(route('admin.materials.update', $material), [
+                'course_id' => $course->id,
+                'sort_order' => '3',
+                'duration' => '15:00',
                 'title' => 'Judul Materi Diperbarui',
                 'description' => 'Deskripsi materi yang sudah diperbarui.',
                 'video_url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb',
@@ -68,6 +74,9 @@ class MaterialUpdateTest extends TestCase
         $this->assertDatabaseHas('learning_materials', [
             'id' => $material->id,
             'admin_id' => $admin->id,
+            'course_id' => $course->id,
+            'sort_order' => 3,
+            'duration_seconds' => 900,
             'title' => 'Judul Materi Diperbarui',
             'description' => 'Deskripsi materi yang sudah diperbarui.',
             'video_url' => 'https://www.youtube.com/watch?v=bbbbbbbbbbb',
@@ -85,7 +94,8 @@ class MaterialUpdateTest extends TestCase
 
         $oldPath = UploadedFile::fake()->createWithContent('old.png', $pngBytes)->store('materials', 'public');
 
-        $material = LearningMaterial::factory()->for($admin, 'admin')->create([
+        $course = Course::factory()->for($admin, 'admin')->create();
+        $material = LearningMaterial::factory()->forCourse($course, 1)->create([
             'thumbnail_url' => $oldPath,
         ]);
 
@@ -93,6 +103,8 @@ class MaterialUpdateTest extends TestCase
 
         $this->actingAs($admin)
             ->put(route('admin.materials.update', $material), [
+                'course_id' => $course->id,
+                'duration' => '10:00',
                 'title' => $material->title,
                 'description' => $material->description,
                 'video_url' => $material->video_url,
@@ -113,7 +125,8 @@ class MaterialUpdateTest extends TestCase
         $otherAdmin = User::factory()->admin()->create();
         $superAdmin = User::factory()->superAdmin()->create();
 
-        $material = LearningMaterial::factory()->for($ownerAdmin, 'admin')->create([
+        $course = Course::factory()->for($ownerAdmin, 'admin')->create();
+        $material = LearningMaterial::factory()->forCourse($course, 1)->create([
             'title' => 'Materi Milik Owner',
         ]);
 
@@ -131,6 +144,8 @@ class MaterialUpdateTest extends TestCase
 
         $this->actingAs($superAdmin)
             ->put(route('admin.materials.update', $material), [
+                'course_id' => $course->id,
+                'duration' => '5:00',
                 'title' => 'Diubah Super Admin',
                 'description' => 'Deskripsi diperbarui oleh Super Admin.',
                 'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',

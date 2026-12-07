@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreMaterialRequest;
 use App\Http\Requests\Admin\UpdateMaterialRequest;
+use App\Models\Course;
 use App\Models\LearningMaterial;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,21 +22,28 @@ class MaterialController extends Controller
         Gate::authorize('viewAny', LearningMaterial::class);
 
         $search = trim((string) ($request->input('search') ?? $request->input('q')));
+        $courseId = $request->integer('course') ?: null;
 
-        $materials = LearningMaterial::with('admin')
+        $materials = LearningMaterial::with(['admin', 'course'])
             ->when($search !== '', fn (Builder $query) => $query->where('title', 'like', '%'.$search.'%'))
+            ->when($courseId !== null, fn (Builder $query) => $query->where('course_id', $courseId))
             ->latest('id')
             ->paginate(10)
             ->withQueryString();
 
-        return view('admin.materials.index', compact('materials', 'search'));
+        $courseOptions = Course::orderBy('title')->get(['id', 'title']);
+
+        return view('admin.materials.index', compact('materials', 'search', 'courseId', 'courseOptions'));
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         Gate::authorize('create', LearningMaterial::class);
 
-        return view('admin.materials.create');
+        $courses = $this->selectableCourses($request->user());
+        $selectedCourseId = $request->integer('course') ?: null;
+
+        return view('admin.materials.create', compact('courses', 'selectedCourseId'));
     }
 
     public function store(StoreMaterialRequest $request): RedirectResponse
@@ -46,8 +56,13 @@ class MaterialController extends Controller
             $thumbnailUrl = $request->file('thumbnail')->store('materials', 'public');
         }
 
+        $courseId = (int) $request->validated('course_id');
+
         LearningMaterial::create([
             'admin_id' => $request->user()->id,
+            'course_id' => $courseId,
+            'sort_order' => $request->validated('sort_order') ?? $this->nextSortOrder($courseId),
+            'duration_seconds' => $request->durationSeconds(),
             'title' => $request->validated('title'),
             'description' => $request->validated('description'),
             'video_url' => $request->validated('video_url'),
@@ -64,18 +79,20 @@ class MaterialController extends Controller
     {
         Gate::authorize('view', $material);
 
-        $material->load(['admin', 'quizzes'])
+        $material->load(['admin', 'quizzes', 'course'])
             ->loadAvg('reviews', 'rating')
             ->loadCount('reviews');
 
         return view('admin.materials.show', compact('material'));
     }
 
-    public function edit(LearningMaterial $material): View
+    public function edit(Request $request, LearningMaterial $material): View
     {
         Gate::authorize('update', $material);
 
-        return view('admin.materials.edit', compact('material'));
+        $courses = $this->selectableCourses($request->user());
+
+        return view('admin.materials.edit', compact('material', 'courses'));
     }
 
     public function update(UpdateMaterialRequest $request, LearningMaterial $material): RedirectResponse
@@ -99,7 +116,14 @@ class MaterialController extends Controller
             $thumbnailUrl = null;
         }
 
+        $courseId = (int) $request->validated('course_id');
+        $sortOrder = $request->validated('sort_order')
+            ?? ($courseId === $material->course_id ? $material->sort_order : $this->nextSortOrder($courseId));
+
         $material->update([
+            'course_id' => $courseId,
+            'sort_order' => $sortOrder,
+            'duration_seconds' => $request->durationSeconds(),
             'title' => $request->validated('title'),
             'description' => $request->validated('description'),
             'video_url' => $request->validated('video_url'),
@@ -124,5 +148,26 @@ class MaterialController extends Controller
         return redirect()
             ->route('admin.materials.index')
             ->with('success', 'Materi pembelajaran berhasil dihapus.');
+    }
+
+    /**
+     * Kursus yang boleh dipilih di form materi: admin hanya kursus miliknya, super admin semua.
+     *
+     * @return Collection<int, Course>
+     */
+    private function selectableCourses(User $user): Collection
+    {
+        return Course::query()
+            ->when(! $user->isSuperAdmin(), fn (Builder $query) => $query->where('admin_id', $user->id))
+            ->orderBy('title')
+            ->get(['id', 'title', 'is_published']);
+    }
+
+    /**
+     * Urutan berikutnya (paling akhir) di kursus, dipakai bila field Urutan dikosongkan.
+     */
+    private function nextSortOrder(int $courseId): int
+    {
+        return (int) LearningMaterial::withTrashed()->where('course_id', $courseId)->max('sort_order') + 1;
     }
 }

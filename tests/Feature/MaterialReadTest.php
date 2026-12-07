@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
 use App\Models\LearningMaterial;
 use App\Models\Quiz;
 use App\Models\User;
@@ -22,8 +23,11 @@ class MaterialReadTest extends TestCase
     public function test_admin_can_view_created_materials_in_index_and_detail(): void
     {
         $admin = User::factory()->admin()->create(['name' => 'Admin Aqeel']);
+        $course = Course::factory()->for($admin, 'admin')->create(['title' => 'Kursus Siap Kerja']);
 
         $this->actingAs($admin)->post(route('admin.materials.store'), [
+            'course_id' => $course->id,
+            'duration' => '9:45',
             'title' => 'Materi Video Pembuatan CV',
             'description' => 'Panduan menyusun CV profesional untuk fresh graduate.',
             'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
@@ -36,6 +40,7 @@ class MaterialReadTest extends TestCase
             ->get(route('admin.materials.index'))
             ->assertOk()
             ->assertSee('Materi Video Pembuatan CV')
+            ->assertSee('Kursus Siap Kerja')
             ->assertSee('Admin Aqeel')
             ->assertSee('Dipublikasikan');
 
@@ -65,15 +70,16 @@ class MaterialReadTest extends TestCase
     {
         $admin = User::factory()->admin()->create(['name' => 'Mentor Karir']);
         $user = User::factory()->create();
+        $course = Course::factory()->for($admin, 'admin')->create(['title' => 'Kursus Wawancara Kerja']);
 
-        $published = LearningMaterial::factory()->for($admin, 'admin')->create([
+        $published = LearningMaterial::factory()->forCourse($course, 1)->create([
             'title' => 'Strategi Lolos Interview HRD',
             'description' => 'Tips dan trik menjawab pertanyaan interview HRD.',
             'video_url' => 'https://youtu.be/dQw4w9WgXcQ',
             'is_published' => true,
         ]);
 
-        $unpublished = LearningMaterial::factory()->for($admin, 'admin')->unpublished()->create([
+        $unpublished = LearningMaterial::factory()->forCourse($course, 2)->unpublished()->create([
             'title' => 'Materi Draf Rahasia',
         ]);
 
@@ -83,18 +89,24 @@ class MaterialReadTest extends TestCase
             'title' => 'Kuis Interview HRD',
         ]);
 
-        // Guest dapat melihat daftar materi published
+        // Sprint 2: /e-learning menampilkan daftar kursus; video dibuka lewat halaman kursus.
         $this->get(route('materials.index'))
             ->assertOk()
+            ->assertSee('Kursus Wawancara Kerja')
+            ->assertSee('1 video')
+            ->assertSee('Lihat Kursus');
+
+        // Guest dapat melihat video published di halaman kursus, draf tidak tampil
+        $this->get(route('courses.show', $course))
+            ->assertOk()
             ->assertSee('Strategi Lolos Interview HRD')
-            ->assertSee('Mulai Belajar')
             ->assertDontSee('Materi Draf Rahasia');
 
-        // User biasa dapat melihat daftar & mencari materi
+        // User biasa dapat mencari kursus
         $this->actingAs($user)
-            ->get(route('materials.index', ['search' => 'Interview']))
+            ->get(route('materials.index', ['search' => 'Wawancara']))
             ->assertOk()
-            ->assertSee('Strategi Lolos Interview HRD');
+            ->assertSee('Kursus Wawancara Kerja');
 
         // User biasa dapat melihat halaman detail materi beserta video embed & tombol Mulai Kuis
         $this->actingAs($user)

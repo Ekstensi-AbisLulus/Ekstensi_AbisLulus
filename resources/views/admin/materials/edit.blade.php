@@ -61,6 +61,8 @@
             @csrf
             @method('PUT')
 
+            @include('admin.materials._course-fields', ['courses' => $courses, 'material' => $material])
+
             <div class="mb-3">
                 <label for="title" class="form-label fw-medium">
                     Judul Materi <span class="text-danger" aria-hidden="true">*</span>
@@ -236,7 +238,7 @@
                 <div class="modal-body">
                     <p class="mb-2">Apakah Anda yakin ingin menyimpan perubahan pada materi pembelajaran ini?</p>
                     <div class="p-3 rounded bg-light border small text-secondary">
-                        Pastikan <strong>Judul Materi</strong>, <strong>Link Video</strong>, dan <strong>Deskripsi Materi</strong> sudah benar sebelum disimpan.
+                        Pastikan <strong>Kursus</strong>, <strong>Judul Materi</strong>, <strong>Link Video</strong>, <strong>Durasi</strong>, dan <strong>Deskripsi Materi</strong> sudah benar sebelum disimpan.
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -288,6 +290,8 @@
             const videoUrlInput = document.getElementById('video_url');
             const descriptionInput = document.getElementById('description');
             const thumbnailUrlInput = document.getElementById('thumbnail_url');
+            const courseInput = document.getElementById('course_id');
+            const durationInput = document.getElementById('duration');
             const alertBox = document.getElementById('clientValidationAlert');
             const alertList = document.getElementById('clientValidationList');
 
@@ -307,7 +311,7 @@
             saveModalEl.addEventListener('show.bs.modal', function (event) {
                 const messages = [];
 
-                [titleInput, videoUrlInput, descriptionInput, thumbnailUrlInput].forEach(function (el) {
+                [titleInput, videoUrlInput, descriptionInput, thumbnailUrlInput, courseInput, durationInput].forEach(function (el) {
                     if (el) {
                         el.classList.remove('is-invalid');
                     }
@@ -317,6 +321,16 @@
                 const videoVal = videoUrlInput.value.trim();
                 const descVal = descriptionInput.value.trim();
                 const thumbUrlVal = thumbnailUrlInput ? thumbnailUrlInput.value.trim() : '';
+
+                if (courseInput && courseInput.value === '') {
+                    courseInput.classList.add('is-invalid');
+                    messages.push('Kursus wajib dipilih.');
+                }
+
+                if (durationInput && !/^\d{1,3}:[0-5]\d$/.test(durationInput.value.trim())) {
+                    durationInput.classList.add('is-invalid');
+                    messages.push('Durasi video harus berformat menit:detik, misalnya 12:30.');
+                }
 
                 if (titleVal === '') {
                     titleInput.classList.add('is-invalid');

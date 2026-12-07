@@ -52,7 +52,8 @@ class MaterialReadTest extends DuskTestCase
                 ->assertPathIs('/admin/materials')
                 ->assertSee('Daftar Materi Pembelajaran Video');
 
-            $this->assertSame(['', 'Thumbnail', 'Judul', 'Pembuat', 'Tanggal Unggah', 'Aksi'], $this->headers($browser));
+            // Sprint 2: kolom "Kursus" ditambahkan setelah Judul.
+            $this->assertSame(['', 'Thumbnail', 'Judul', 'Kursus', 'Pembuat', 'Tanggal Unggah', 'Aksi'], $this->headers($browser));
             $this->assertSame(10, $this->rowCount($browser), 'Maksimal 10 materi per halaman.');
 
             $row = "@material-row-{$target->id}";
@@ -150,6 +151,7 @@ class MaterialReadTest extends DuskTestCase
      * Case ID  : TC.Material.011
      * Test Case: Guest dan User biasa melihat daftar materi yang dipublikasikan, mencari materi,
      *            serta menonton video di halaman detail materi.
+     *            (Sprint 2: materi tanpa kursus tampil di bagian "Materi Lainnya" pada /e-learning.)
      */
     public function test_tc_material_011_daftar_dan_detail_materi_publik(): void
     {

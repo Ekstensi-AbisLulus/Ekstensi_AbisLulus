@@ -15,6 +15,7 @@
             ['label' => 'Dashboard', 'icon' => 'speedometer2', 'route' => $dashboardRoute, 'active' => $dashboardRoute],
             ['label' => 'Profil', 'icon' => 'person', 'route' => 'admin.profile.edit', 'active' => 'admin.profile.*'],
             ['label' => 'Riwayat Aktivitas', 'icon' => 'clock-history', 'route' => 'admin.history', 'active' => 'admin.history'],
+            ['label' => 'Manajemen Kursus', 'icon' => 'collection', 'route' => 'admin.courses.index', 'active' => 'admin.courses.*'],
             ['label' => 'Manajemen E-Learning', 'icon' => 'play-btn', 'route' => 'admin.materials.index', 'active' => 'admin.materials.*'],
             ['label' => 'Manajemen Kuis', 'icon' => 'patch-question', 'route' => 'admin.quizzes.index', 'active' => 'admin.quizzes.*'],
             ['label' => 'Manajemen Kegiatan', 'icon' => 'calendar-event', 'route' => 'admin.events.index', 'active' => 'admin.events.*'],

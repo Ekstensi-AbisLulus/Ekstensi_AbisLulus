@@ -20,6 +20,8 @@
         <form method="POST" action="{{ route('admin.materials.store') }}" dusk="material-form" enctype="multipart/form-data" novalidate>
             @csrf
 
+            @include('admin.materials._course-fields', ['courses' => $courses, 'selectedCourseId' => $selectedCourseId])
+
             <div class="mb-3">
                 <label for="title" class="form-label fw-medium">
                     Judul Materi <span class="text-danger" aria-hidden="true">*</span>
@@ -146,7 +148,7 @@
             </div>
 
             <div class="d-flex flex-wrap gap-2 pt-3 border-top">
-                <button type="submit" class="btn btn-primary" dusk="submit-button">
+                <button type="submit" class="btn btn-primary" dusk="submit-button" @disabled($courses->isEmpty())>
                     <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Simpan Materi
                 </button>
                 <a href="{{ route('admin.materials.index') }}" class="btn btn-outline-secondary">

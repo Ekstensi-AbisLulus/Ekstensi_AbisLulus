@@ -102,6 +102,17 @@ class User extends Authenticatable
     }
 
     /**
+     * Nama pengunggah konten untuk tampilan publik: nama organisasi/komunitas admin bila diisi,
+     * selain itu nama admin. Eager load "profile" (mis. with('admin.profile')) di halaman daftar.
+     */
+    public function displayUploaderName(): string
+    {
+        $organization = trim((string) $this->profile?->organization_name);
+
+        return $organization !== '' ? $organization : (string) $this->name;
+    }
+
+    /**
      * Nama route tujuan setelah login (PBI-02).
      */
     public function homeRoute(): string

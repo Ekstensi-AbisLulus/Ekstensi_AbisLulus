@@ -70,6 +70,82 @@ class LearningMaterial extends Model
     }
 
     /**
+     * Materi yang boleh dilihat publik: published, dan bila punya kursus,
+     * kursusnya published & belum terhapus. Materi lama tanpa kursus tetap tampil.
+     */
+    public function scopeVisible(Builder $query): void
+    {
+        $query->where('is_published', true)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('course_id')
+                ->orWhereHas('course', fn (Builder $course) => $course->where('is_published', true)));
+    }
+
+    /**
+     * Versi per-objek dari scopeVisible (relasi course otomatis null bila kursus terhapus).
+     */
+    public function isVisible(): bool
+    {
+        if (! $this->is_published || $this->trashed()) {
+            return false;
+        }
+
+        if ($this->course_id === null) {
+            return true;
+        }
+
+        return $this->course !== null && $this->course->is_published;
+    }
+
+    /**
+     * Video sebelumnya & berikutnya yang terlihat di kursus yang sama
+     * (urut sort_order, lalu id). Materi tanpa kursus tidak punya navigasi.
+     *
+     * @return array{previous: ?self, next: ?self}
+     */
+    public function courseNeighbors(): array
+    {
+        if ($this->course_id === null) {
+            return ['previous' => null, 'next' => null];
+        }
+
+        $siblings = static::query()
+            ->where('course_id', $this->course_id)
+            ->where('is_published', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['id', 'title', 'sort_order']);
+
+        $index = $siblings->search(fn (self $material) => $material->id === $this->id);
+
+        if ($index === false) {
+            return ['previous' => null, 'next' => null];
+        }
+
+        return [
+            'previous' => $siblings->get($index - 1),
+            'next' => $siblings->get($index + 1),
+        ];
+    }
+
+    /**
+     * Durasi video dalam format m:ss (mis. 12:05), null bila belum diisi.
+     */
+    public function durationLabel(): ?string
+    {
+        return static::formatDuration($this->duration_seconds);
+    }
+
+    public static function formatDuration(?int $seconds): ?string
+    {
+        if ($seconds === null) {
+            return null;
+        }
+
+        return intdiv($seconds, 60).':'.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT);
+    }
+
+    /**
      * Rata-rata rating (1 desimal), null bila belum ada ulasan.
      * Di halaman daftar, pakai withAvg('reviews', 'rating') agar tidak N+1.
      */

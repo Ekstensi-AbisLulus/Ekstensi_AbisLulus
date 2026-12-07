@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\MaterialController;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Route;
 */
 Route::get('/', [PageController::class, 'home'])->name('home');
 Route::get('/e-learning', [MaterialController::class, 'index'])->name('materials.index');
+// Harus didaftarkan sebelum /e-learning/{material} agar "kursus" tidak dianggap ID materi.
+Route::get('/e-learning/kursus/{course:slug}', [CourseController::class, 'show'])->name('courses.show');
 Route::get('/e-learning/{material}', [MaterialController::class, 'show'])->name('materials.show');
 Route::get('/kegiatan', [EventController::class, 'index'])->name('events.index');
 Route::get('/kegiatan/{event}', [EventController::class, 'show'])->name('events.show');
@@ -99,6 +102,7 @@ Route::middleware(['auth', 'role:admin,super_admin'])
         Route::delete('/profil/foto', [Admin\ProfileController::class, 'destroyAvatar'])->name('profile.avatar.destroy');
         Route::get('/riwayat', [Admin\ActivityHistoryController::class, 'index'])->name('history');
 
+        Route::resource('courses', Admin\CourseController::class);
         Route::resource('materials', Admin\MaterialController::class);
         Route::resource('quizzes', Admin\QuizController::class);
         Route::get('/events/{event}/peserta', [Admin\EventController::class, 'participants'])->name('events.participants');

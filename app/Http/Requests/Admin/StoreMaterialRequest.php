@@ -2,11 +2,14 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Admin\Concerns\ValidatesMaterialCourseFields;
 use App\Models\LearningMaterial;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreMaterialRequest extends FormRequest
 {
+    use ValidatesMaterialCourseFields;
+
     public function authorize(): bool
     {
         return $this->user()?->can('create', LearningMaterial::class) ?? false;
@@ -26,6 +29,7 @@ class StoreMaterialRequest extends FormRequest
             'thumbnail' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'thumbnail_url' => ['nullable', 'string', 'url:http,https', 'max:2048'],
             'is_published' => ['nullable', 'boolean'],
+            ...$this->courseFieldRules(),
         ];
     }
 
@@ -47,6 +51,7 @@ class StoreMaterialRequest extends FormRequest
             'thumbnail_url.url' => 'URL thumbnail harus berupa URL yang valid (http/https).',
             'thumbnail_url.max' => 'URL thumbnail maksimal 2048 karakter.',
             'is_published.boolean' => 'Status publikasi tidak valid.',
+            ...$this->courseFieldMessages(),
         ];
     }
 
@@ -60,5 +65,7 @@ class StoreMaterialRequest extends FormRequest
             'video_url' => trim((string) $this->input('video_url')),
             'thumbnail_url' => $thumbnailUrl === '' ? null : $thumbnailUrl,
         ]);
+
+        $this->prepareCourseFields();
     }
 }

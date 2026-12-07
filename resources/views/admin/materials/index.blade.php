@@ -18,7 +18,16 @@
 
     <div class="card p-3 p-md-4 mb-4">
         <form method="GET" action="{{ route('admin.materials.index') }}" class="row g-2 align-items-end">
-            <div class="col-12 col-md-8 col-lg-9">
+            <div class="col-12 col-md-4 col-lg-3">
+                <label for="course-filter" class="form-label fw-medium mb-1">Kursus</label>
+                <select id="course-filter" name="course" class="form-select" dusk="course-filter">
+                    <option value="">Semua Kursus</option>
+                    @foreach ($courseOptions as $courseOption)
+                        <option value="{{ $courseOption->id }}" @selected($courseId === $courseOption->id)>{{ $courseOption->title }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-12 col-md-4 col-lg-6">
                 <label for="search" class="form-label fw-medium mb-1">Cari Judul Materi</label>
                 <div class="input-group">
                     <span class="input-group-text bg-white"><i class="bi bi-search text-secondary" aria-hidden="true"></i></span>
@@ -34,7 +43,7 @@
             </div>
             <div class="col-12 col-md-4 col-lg-3 d-flex gap-2">
                 <button type="submit" class="btn btn-primary flex-grow-1" dusk="search-submit">Cari</button>
-                @if ($search !== '')
+                @if ($search !== '' || $courseId !== null)
                     <a href="{{ route('admin.materials.index') }}" class="btn btn-outline-secondary" dusk="search-reset">Reset</a>
                 @endif
             </div>
@@ -45,9 +54,13 @@
         @if ($materials->isEmpty())
             <div class="p-5 text-center text-secondary" dusk="empty-state">
                 <i class="bi bi-collection-play fs-1 d-block mb-2" aria-hidden="true"></i>
-                @if ($search !== '')
+                @if ($search !== '' || $courseId !== null)
                     <h3 class="h6 fw-semibold text-body mb-1">Materi tidak ditemukan</h3>
-                    <p class="small mb-3">Tidak ada materi dengan judul yang memuat <strong>"{{ $search }}"</strong>.</p>
+                    @if ($search !== '')
+                        <p class="small mb-3">Tidak ada materi dengan judul yang memuat <strong>"{{ $search }}"</strong>.</p>
+                    @else
+                        <p class="small mb-3">Belum ada materi di kursus yang dipilih.</p>
+                    @endif
                     <a href="{{ route('admin.materials.index') }}" class="btn btn-outline-secondary" dusk="show-all-button">Tampilkan Semua Materi</a>
                 @else
                     <h3 class="h6 fw-semibold text-body mb-1">Belum ada materi pembelajaran</h3>
@@ -67,6 +80,7 @@
                             </th>
                             <th scope="col" style="width: 112px;">Thumbnail</th>
                             <th scope="col">Judul</th>
+                            <th scope="col">Kursus</th>
                             <th scope="col">Pembuat</th>
                             <th scope="col">Tanggal Unggah</th>
                             <th scope="col" class="text-end pe-4">Aksi</th>
@@ -114,6 +128,16 @@
                                             {{ \Illuminate\Support\Str::limit($material->description, 65) }}
                                         </span>
                                     </div>
+                                </td>
+                                <td dusk="material-course-{{ $material->id }}">
+                                    @if ($material->course)
+                                        <a href="{{ route('admin.courses.show', $material->course) }}" class="text-decoration-none">{{ $material->course->title }}</a>
+                                        @if ($material->durationLabel())
+                                            <div class="small text-secondary">#{{ $material->sort_order }} · {{ $material->durationLabel() }}</div>
+                                        @endif
+                                    @else
+                                        <span class="text-secondary">—</span>
+                                    @endif
                                 </td>
                                 <td>{{ $material->admin?->name ?? 'Admin' }}</td>
                                 <td class="text-secondary small">{{ $material->created_at?->format('d M Y') }}</td>
@@ -180,7 +204,7 @@
                                     </p>
                                     <div class="alert alert-danger py-2 px-3 small mb-0">
                                         <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                                        <strong>Perhatian:</strong> Tindakan ini tidak dapat dibatalkan. Data materi, file thumbnail, serta seluruh ulasan terkait akan dihapus secara permanen dari database.
+                                        <strong>Perhatian:</strong> Tindakan ini tidak dapat dibatalkan. Materi akan disembunyikan dari pengguna dan admin; riwayat kuis, ulasan, dan progres pengguna tetap tersimpan.
                                     </div>
                                 </div>
                                 <div class="modal-footer">

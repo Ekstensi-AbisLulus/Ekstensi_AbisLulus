@@ -2,6 +2,7 @@
 
 namespace Tests\Browser\Aqeel;
 
+use App\Models\Course;
 use App\Models\LearningMaterial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -41,6 +42,8 @@ class MaterialUpdateTest extends DuskTestCase
                 ->assertInputValue('@video-url-input', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
                 ->assertInputValue('@description-input', 'Deskripsi materi lama.')
                 ->assertInputValue('@thumbnail-url-input', 'https://example.com/images/lama.jpg')
+                ->assertSelected('@course-select', (string) $material->course_id)
+                ->assertInputValue('@duration-input', '12:34')
                 ->assertChecked('@publish-switch')
                 ->shot('Aqeel/TC.Material.013-step1');
 
@@ -282,10 +285,16 @@ class MaterialUpdateTest extends DuskTestCase
 
     // --- Helper ---------------------------------------------------------------
 
+    /**
+     * Sprint 2: materi berada di kursus milik admin dan punya durasi, sehingga
+     * field Kursus & Durasi (wajib) di form edit sudah terisi.
+     */
     private function material(User $admin): LearningMaterial
     {
-        return LearningMaterial::factory()->create([
-            'admin_id' => $admin->id,
+        $course = Course::factory()->for($admin, 'admin')->create(['title' => 'Kursus Uji Dusk']);
+
+        return LearningMaterial::factory()->forCourse($course, 1)->create([
+            'duration_seconds' => 754,
             'title' => 'Judul Materi Lama',
             'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
             'description' => 'Deskripsi materi lama.',

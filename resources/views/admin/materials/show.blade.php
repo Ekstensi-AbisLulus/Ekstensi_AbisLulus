@@ -35,7 +35,7 @@
                     <i class="bi bi-trash me-1" aria-hidden="true"></i>Hapus Materi
                 </button>
             @endcan
-            @if ($material->is_published)
+            @if ($material->isVisible())
                 <a href="{{ route('materials.show', $material) }}" target="_blank" rel="noopener" class="btn btn-outline-primary">
                     <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Lihat di Halaman Publik
                 </a>
@@ -99,6 +99,21 @@
                     <dt class="col-5 text-secondary">Pembuat</dt>
                     <dd class="col-7 fw-medium">{{ $material->admin?->name ?? 'Admin' }}</dd>
 
+                    <dt class="col-5 text-secondary">Kursus</dt>
+                    <dd class="col-7">
+                        @if ($material->course)
+                            <a href="{{ route('admin.courses.show', $material->course) }}" class="text-decoration-none">{{ $material->course->title }}</a>
+                        @else
+                            <span class="text-secondary">Belum dikaitkan</span>
+                        @endif
+                    </dd>
+
+                    <dt class="col-5 text-secondary">Urutan</dt>
+                    <dd class="col-7">{{ $material->sort_order ?: '—' }}</dd>
+
+                    <dt class="col-5 text-secondary">Durasi</dt>
+                    <dd class="col-7">{{ $material->durationLabel() ?? '—' }}</dd>
+
                     <dt class="col-5 text-secondary">Status</dt>
                     <dd class="col-7">{{ $material->is_published ? 'Dipublikasikan' : 'Draf' }}</dd>
 
@@ -141,7 +156,7 @@
                         </p>
                         <div class="alert alert-danger py-2 px-3 small mb-0">
                             <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                            <strong>Perhatian:</strong> Tindakan ini tidak dapat dibatalkan. Data materi, file thumbnail, serta seluruh ulasan terkait akan dihapus secara permanen dari database.
+                            <strong>Perhatian:</strong> Tindakan ini tidak dapat dibatalkan. Materi akan disembunyikan dari pengguna dan admin; riwayat kuis, ulasan, dan progres pengguna tetap tersimpan.
                         </div>
                     </div>
                     <div class="modal-footer">

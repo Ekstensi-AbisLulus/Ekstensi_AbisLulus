@@ -5,10 +5,19 @@
 @section('content')
     <section class="py-4 py-lg-5">
         <div class="container">
-            <div class="mb-4">
-                <a href="{{ route('materials.index') }}" class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Kembali ke Daftar Materi
-                </a>
+            <div class="mb-4 d-flex flex-wrap align-items-center gap-2">
+                @if ($material->course)
+                    <a href="{{ route('courses.show', $material->course) }}" class="btn btn-outline-secondary btn-sm" dusk="back-to-course">
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Kembali ke Kursus
+                    </a>
+                    <span class="small text-secondary">
+                        Kursus: <a href="{{ route('courses.show', $material->course) }}" class="text-decoration-none">{{ $material->course->title }}</a>
+                    </span>
+                @else
+                    <a href="{{ route('materials.index') }}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Kembali ke Daftar Materi
+                    </a>
+                @endif
             </div>
 
             <div class="row g-4">
@@ -25,13 +34,35 @@
                             </div>
                         @endif
 
+                        @if ($previous || $next)
+                            <nav class="d-flex justify-content-between gap-2 mb-3" aria-label="Navigasi video kursus" dusk="video-nav">
+                                @if ($previous)
+                                    <a href="{{ route('materials.show', $previous) }}" class="btn btn-outline-primary btn-sm text-truncate" style="max-width: 48%;" dusk="previous-video" title="{{ $previous->title }}">
+                                        <i class="bi bi-chevron-left me-1" aria-hidden="true"></i>Video sebelumnya
+                                    </a>
+                                @else
+                                    <span></span>
+                                @endif
+                                @if ($next)
+                                    <a href="{{ route('materials.show', $next) }}" class="btn btn-primary btn-sm text-truncate" style="max-width: 48%;" dusk="next-video" title="{{ $next->title }}">
+                                        Video berikutnya<i class="bi bi-chevron-right ms-1" aria-hidden="true"></i>
+                                    </a>
+                                @endif
+                            </nav>
+                        @endif
+
                         <div class="d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3 mb-3">
                             <div>
                                 <h1 class="h3 fw-bold mb-2" dusk="title">{{ $material->title }}</h1>
                                 <div class="d-flex flex-wrap align-items-center gap-3 small text-secondary" dusk="meta">
-                                    <span>
-                                        <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{{ $material->admin?->name ?? 'Tim AbisLulus' }}
+                                    <span dusk="uploader">
+                                        <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{{ $material->admin?->displayUploaderName() ?? 'Tim AbisLulus' }}
                                     </span>
+                                    @if ($material->durationLabel())
+                                        <span>
+                                            <i class="bi bi-clock me-1" aria-hidden="true"></i>{{ $material->durationLabel() }}
+                                        </span>
+                                    @endif
                                     <span>
                                         <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ $material->created_at?->format('d M Y') }}
                                     </span>

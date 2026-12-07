@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Course;
 use App\Models\LearningMaterial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,11 +62,15 @@ class MaterialCreateTest extends TestCase
             ->assertSee('Tambah Materi Pembelajaran Baru');
     }
 
+    // Sprint 2: kursus & durasi wajib diisi saat menambah materi.
     public function test_admin_can_create_video_material_with_link_and_save_to_database(): void
     {
         $admin = User::factory()->admin()->create();
+        $course = Course::factory()->for($admin, 'admin')->create();
 
         $payload = [
+            'course_id' => $course->id,
+            'duration' => '12:30',
             'title' => 'Persiapan Wawancara Kerja',
             'description' => 'Panduan lengkap menjawab pertanyaan wawancara HRD dengan metode STAR.',
             'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
@@ -81,6 +86,9 @@ class MaterialCreateTest extends TestCase
 
         $this->assertDatabaseHas('learning_materials', [
             'admin_id' => $admin->id,
+            'course_id' => $course->id,
+            'sort_order' => 1,
+            'duration_seconds' => 750,
             'title' => 'Persiapan Wawancara Kerja',
             'description' => 'Panduan lengkap menjawab pertanyaan wawancara HRD dengan metode STAR.',
             'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
@@ -96,9 +104,12 @@ class MaterialCreateTest extends TestCase
         $admin = User::factory()->admin()->create();
         $pngBytes = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
         $file = UploadedFile::fake()->createWithContent('thumbnail.png', $pngBytes);
+        $course = Course::factory()->for($admin, 'admin')->create();
 
         $response = $this->actingAs($admin)
             ->post(route('admin.materials.store'), [
+                'course_id' => $course->id,
+                'duration' => '8:05',
                 'title' => 'Dasar Microsoft Excel',
                 'description' => 'Belajar rumus dasar Excel untuk dunia kerja.',
                 'video_url' => 'https://drive.google.com/file/d/123456/view',

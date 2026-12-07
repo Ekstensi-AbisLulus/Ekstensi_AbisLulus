@@ -2,7 +2,9 @@
 
 namespace Tests\Browser\Aqeel;
 
+use App\Models\Course;
 use App\Models\LearningMaterial;
+use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Dusk\Browser;
@@ -29,8 +31,9 @@ class MaterialCreateTest extends DuskTestCase
     public function test_tc_material_001_tambah_materi_dengan_url_thumbnail(): void
     {
         $admin = $this->makeAdmin();
+        $course = $this->course($admin);
 
-        $this->browse(function (Browser $browser) use ($admin) {
+        $this->browse(function (Browser $browser) use ($admin, $course) {
             // Langkah 1: klik "+ Tambah Materi Baru".
             $browser->loginAs($admin)
                 ->visit('/admin/materials')
@@ -44,6 +47,9 @@ class MaterialCreateTest extends DuskTestCase
                 ->assertSee('Unggah Thumbnail (Opsional)')
                 ->assertSee('URL Thumbnail')
                 ->assertSee('Publikasikan materi sekarang')
+                ->assertSee('Durasi video (menit:detik)')
+                ->assertVisible('@course-select')
+                ->assertVisible('@duration-input')
                 ->assertVisible('@title-input')
                 ->assertVisible('@video-url-input')
                 ->assertVisible('@description-input')
@@ -52,8 +58,11 @@ class MaterialCreateTest extends DuskTestCase
                 ->assertPresent('@publish-switch')
                 ->shot('Aqeel/TC.Material.001-step1');
 
-            // Langkah 2–5: isi field.
-            $browser->type('@title-input', 'Persiapan Wawancara Kerja')
+            // Langkah 2–5: pilih kursus, isi durasi, lalu isi field lain.
+            $browser->select('@course-select', (string) $course->id)
+                ->type('@duration-input', '12:30')
+                ->assertInputValue('@duration-input', '12:30')
+                ->type('@title-input', 'Persiapan Wawancara Kerja')
                 ->assertInputValue('@title-input', 'Persiapan Wawancara Kerja')
                 ->type('@video-url-input', self::VIDEO_URL)
                 ->assertInputValue('@video-url-input', self::VIDEO_URL)
@@ -74,6 +83,8 @@ class MaterialCreateTest extends DuskTestCase
 
         $this->assertDatabaseHas('learning_materials', [
             'admin_id' => $admin->id,
+            'course_id' => $course->id,
+            'duration_seconds' => 750,
             'title' => 'Persiapan Wawancara Kerja',
             'video_url' => self::VIDEO_URL,
             'description' => 'Panduan lengkap menjawab pertanyaan wawancara HRD dengan metode STAR.',
@@ -90,11 +101,14 @@ class MaterialCreateTest extends DuskTestCase
     public function test_tc_material_002_tambah_materi_unggah_thumbnail_draf(): void
     {
         $admin = $this->makeAdmin();
+        $course = $this->course($admin);
 
-        $this->browse(function (Browser $browser) use ($admin) {
-            // Langkah 1: isi field wajib (link Google Drive).
+        $this->browse(function (Browser $browser) use ($admin, $course) {
+            // Langkah 1: isi field wajib (kursus, durasi, link Google Drive).
             $browser->loginAs($admin)
                 ->visit('/admin/materials/create')
+                ->select('@course-select', (string) $course->id)
+                ->type('@duration-input', '8:05')
                 ->type('@title-input', 'Dasar Microsoft Excel')
                 ->type('@video-url-input', 'https://drive.google.com/file/d/123456/view')
                 ->type('@description-input', 'Pengenalan rumus dasar dan pengolahan data di Microsoft Excel.')
@@ -132,6 +146,7 @@ class MaterialCreateTest extends DuskTestCase
     public function test_tc_material_003_field_wajib_kosong(): void
     {
         $admin = $this->makeAdmin();
+        $this->course($admin); // tombol Simpan nonaktif bila admin belum punya kursus
 
         $this->browse(function (Browser $browser) use ($admin) {
             $browser->loginAs($admin)
@@ -149,6 +164,8 @@ class MaterialCreateTest extends DuskTestCase
                 ->assertSee('Judul materi wajib diisi.')
                 ->assertSee('Link video wajib diisi.')
                 ->assertSee('Deskripsi materi wajib diisi.')
+                ->assertSee('Kursus wajib dipilih.')
+                ->assertSee('Durasi video wajib diisi.')
                 ->shot('Aqeel/TC.Material.003-step2');
         });
 
@@ -165,6 +182,7 @@ class MaterialCreateTest extends DuskTestCase
     public function test_tc_material_004_judul_lebih_200_karakter(): void
     {
         $admin = $this->makeAdmin();
+        $this->course($admin);
 
         $this->browse(function (Browser $browser) use ($admin) {
             $browser->loginAs($admin)
@@ -195,6 +213,7 @@ class MaterialCreateTest extends DuskTestCase
     public function test_tc_material_005_format_url_tidak_valid(): void
     {
         $admin = $this->makeAdmin();
+        $this->course($admin);
 
         $this->browse(function (Browser $browser) use ($admin) {
             $browser->loginAs($admin)
@@ -224,6 +243,7 @@ class MaterialCreateTest extends DuskTestCase
     public function test_tc_material_006_validasi_unggah_thumbnail(): void
     {
         $admin = $this->makeAdmin();
+        $course = $this->course($admin);
 
         $cases = [
             'pdf' => [$this->nonImageFile('pdf'), 'File thumbnail harus berupa gambar.'],
@@ -231,11 +251,13 @@ class MaterialCreateTest extends DuskTestCase
             'lebih-2mb' => [$this->largeImageFile(2), 'Ukuran gambar thumbnail maksimal 2 MB.'],
         ];
 
-        $this->browse(function (Browser $browser) use ($admin, $cases) {
+        $this->browse(function (Browser $browser) use ($admin, $cases, $course) {
             $browser->loginAs($admin);
 
             foreach ($cases as $label => [$file, $message]) {
                 $browser->visit('/admin/materials/create')
+                    ->select('@course-select', (string) $course->id)
+                    ->type('@duration-input', '10:00')
                     ->type('@title-input', 'Materi Thumbnail '.$label)
                     ->type('@video-url-input', self::VIDEO_URL)
                     ->type('@description-input', 'Deskripsi valid.')
@@ -274,5 +296,13 @@ class MaterialCreateTest extends DuskTestCase
                 ->assertDontSee('Simpan Materi')
                 ->shot('Aqeel/TC.Material.007-step2-user');
         });
+    }
+
+    /**
+     * Sprint 2: materi wajib masuk ke kursus milik admin.
+     */
+    private function course(User $admin): Course
+    {
+        return Course::factory()->for($admin, 'admin')->create(['title' => 'Kursus Uji Dusk']);
     }
 }
