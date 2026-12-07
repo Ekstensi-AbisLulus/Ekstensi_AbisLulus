@@ -20,10 +20,31 @@ use Illuminate\View\View;
  */
 class QuizController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-15
-        return $this->panelPlaceholder('Manajemen Kuis', 'PBI-15');
+        Gate::authorize('viewAny', Quiz::class);
+
+        $user = $request->user();
+        $search = trim((string) $request->input('search'));
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+
+        $quizzes = Quiz::query()
+            ->with(['material.course', 'creator'])
+            ->withCount([
+                'questions',
+                'attempts' => fn (Builder $query) => $query->whereNotNull('completed_at'),
+            ])
+            ->when(! $user->isSuperAdmin(), fn (Builder $query) => $query->where('created_by', $user->id))
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->where('title', 'like', $like)
+                ->orWhereHas('material', fn (Builder $material) => $material->where('title', 'like', $like))))
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        $showCreator = $user->isSuperAdmin();
+
+        return view('admin.quizzes.index', compact('quizzes', 'search', 'showCreator'));
     }
 
     public function create(Request $request): View
@@ -77,8 +98,24 @@ class QuizController extends Controller
 
     public function show(Quiz $quiz): View
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-15
-        return $this->panelPlaceholder('Manajemen Kuis · Detail', 'PBI-15');
+        Gate::authorize('view', $quiz);
+
+        $quiz->load(['material.course', 'creator', 'questions.options'])->loadCount('questions');
+
+        // Ringkasan dari percobaan yang sudah selesai, dalam satu query agregat.
+        $summary = $quiz->attempts()
+            ->whereNotNull('completed_at')
+            ->selectRaw('COUNT(*) as attempts, COUNT(DISTINCT user_id) as participants, AVG(score) as average')
+            ->toBase()
+            ->first();
+
+        $stats = [
+            'attempts' => (int) ($summary->attempts ?? 0),
+            'participants' => (int) ($summary->participants ?? 0),
+            'average' => $summary?->average !== null ? round((float) $summary->average, 1) : null,
+        ];
+
+        return view('admin.quizzes.show', compact('quiz', 'stats'));
     }
 
     public function edit(Quiz $quiz): View

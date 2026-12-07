@@ -128,7 +128,27 @@
                     </dd>
 
                     <dt class="col-5 text-secondary mb-0">Kuis Terkait</dt>
-                    <dd class="col-7 mb-0">{{ $material->quizzes->count() }} kuis</dd>
+                    <dd class="col-7 mb-0">
+                        {{ $material->quizzes->count() }} kuis
+                        @foreach ($material->quizzes as $quiz)
+                            <div>
+                                @can('view', $quiz)
+                                    <a href="{{ route('admin.quizzes.show', $quiz) }}" class="text-decoration-none" dusk="material-quiz-link">
+                                        <i class="bi bi-patch-question me-1" aria-hidden="true"></i>{{ $quiz->title }}
+                                    </a>
+                                @else
+                                    <span class="text-secondary">{{ $quiz->title }}</span>
+                                @endcan
+                            </div>
+                        @endforeach
+                        @if ($material->quizzes->isEmpty())
+                            @can('update', $material)
+                                · <a href="{{ route('admin.quizzes.create', ['material' => $material->id]) }}" class="text-decoration-none" dusk="material-create-quiz-link">
+                                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Buat kuis
+                                </a>
+                            @endcan
+                        @endif
+                    </dd>
                 </dl>
             </div>
         </div>

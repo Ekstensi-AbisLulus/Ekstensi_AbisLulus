@@ -194,6 +194,17 @@ class User extends Authenticatable
         return $this->hasMany(MaterialProgress::class);
     }
 
+    /**
+     * Video materi sudah selesai ditonton (syarat membuka kuis; diisi fitur progres video A1).
+     */
+    public function hasCompletedMaterial(LearningMaterial $material): bool
+    {
+        return $this->materialProgress()
+            ->where('material_id', $material->id)
+            ->whereNotNull('completed_at')
+            ->exists();
+    }
+
     public function eventRegistrations(): HasMany
     {
         return $this->hasMany(EventRegistration::class);
