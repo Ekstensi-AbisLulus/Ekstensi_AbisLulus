@@ -64,7 +64,7 @@
                                             <span class="text-secondary">{{ chr(64 + $loop->iteration) }}.</span>
                                             <span class="flex-grow-1">{{ $option->option_text }}</span>
                                             @if ($option->is_correct)
-                                                <span class="badge text-bg-success">Kunci</span>
+                                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Kunci</span>
                                             @endif
                                         </li>
                                     @endforeach

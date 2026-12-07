@@ -46,7 +46,7 @@
                     <div class="card border-0 shadow-sm mb-3 quiz-question" data-question dusk="question-{{ $number }}">
                         <div class="card-header bg-white d-flex align-items-center justify-content-between gap-2 px-3 px-md-4 py-3">
                             <h2 class="h6 fw-bold mb-0" id="question-{{ $question->id }}-label">
-                                <span class="badge rounded-pill text-bg-primary me-2">{{ $number }}</span>Soal {{ $number }}
+                                <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle me-2">{{ $number }}</span>Soal {{ $number }}
                             </h2>
                             <span class="badge rounded-pill text-bg-light border text-secondary" data-question-status>Belum dijawab</span>
                         </div>
@@ -125,7 +125,7 @@
                     answered += isAnswered ? 1 : 0;
                     status.textContent = isAnswered ? 'Sudah dijawab' : 'Belum dijawab';
                     status.className = isAnswered
-                        ? 'badge rounded-pill text-bg-primary'
+                        ? 'badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle'
                         : 'badge rounded-pill text-bg-light border text-secondary';
                 });
                 if (countLabel) {

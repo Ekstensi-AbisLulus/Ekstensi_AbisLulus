@@ -6,7 +6,7 @@
     @php($label = ($material->course?->title ?? 'Tanpa kursus').' — '.$material->title)
     @if ($material->trashed())
         <span class="text-secondary">{{ $label }}</span>
-        <span class="badge text-bg-secondary ms-1" dusk="material-deleted-badge">
+        <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle ms-1" dusk="material-deleted-badge">
             <i class="bi bi-archive me-1" aria-hidden="true"></i>Materi dihapus
         </span>
     @elseif ($link ?? false)

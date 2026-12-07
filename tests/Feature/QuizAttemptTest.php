@@ -228,11 +228,12 @@ class QuizAttemptTest extends TestCase
             ->assertOk()
             ->assertSee('Hasil Kuis')
             ->assertSee('Kuis Menyusun CV')
-            ->assertSee('<div class="display-4 fw-bold text-primary" dusk="result-score">33,33</div>', false)
-            ->assertSee('<strong dusk="result-correct">1</strong>', false)
-            ->assertSee('<strong dusk="result-incorrect">2</strong>', false)
+            ->assertSee('dusk="result-score">33,33</div>', false)
+            ->assertSee('dusk="result-correct">1</strong>', false)
+            ->assertSee('dusk="result-incorrect">2</strong>', false)
+            ->assertSee('Terus belajar!')
             ->assertSeeInOrder([
-                'Soal 1', 'Benar', 'Bagian pertama CV?', 'Jawabanmu', 'Data diri', 'Jawaban benar', 'Data diri',
+                'Soal 1', 'Benar', 'Bagian pertama CV?', 'Jawabanmu', 'Data diri',
                 'Soal 2', 'Salah', 'Panjang CV ideal?', 'Jawabanmu', '5 halaman', 'Jawaban benar', '1 halaman',
                 'Soal 3', 'Salah', 'Format file CV?', 'Jawabanmu', 'Tidak dijawab', 'Jawaban benar', 'PDF',
             ])

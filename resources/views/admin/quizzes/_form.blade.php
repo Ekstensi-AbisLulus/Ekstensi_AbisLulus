@@ -10,6 +10,7 @@
     if (! is_array($questions)) {
         $questions = $quiz
             ? $quiz->questions->map(fn ($question) => [
+                'id' => $question->id,
                 'text' => $question->question_text,
                 'options' => $question->options->map(fn ($option) => ['text' => $option->option_text])->all(),
                 'correct' => $question->options->search(fn ($option) => $option->is_correct),
@@ -26,6 +27,7 @@
         $options = is_array($question['options'] ?? null) ? array_values($question['options']) : [];
 
         return [
+            'id' => is_numeric($question['id'] ?? null) ? (int) $question['id'] : null,
             'text' => is_string($question['text'] ?? null) ? $question['text'] : '',
             'options' => $options === []
                 ? array_fill(0, \App\Http\Requests\Admin\StoreQuizRequest::MIN_OPTIONS, ['text' => ''])
@@ -45,7 +47,7 @@
         required
         class="form-select @error('material_id') is-invalid @enderror"
     >
-        <option value="">— Pilih materi —</option>
+        <option value="">{{ $quiz && $quiz->material_id === null ? '— Tanpa materi (kuis lama) —' : '— Pilih materi —' }}</option>
         @foreach ($materials as $material)
             <option value="{{ $material['id'] }}" @selected($selectedMaterialId === $material['id'])>{{ $material['label'] }}</option>
         @endforeach
@@ -116,6 +118,9 @@
                     </button>
                 </div>
 
+                @if ($question['id'])
+                    <input type="hidden" name="questions[{{ $i }}][id]" value="{{ $question['id'] }}" data-field="question-id">
+                @endif
                 <textarea
                     id="question-{{ $i }}-text"
                     name="questions[{{ $i }}][text]"
@@ -274,6 +279,10 @@
                     label.setAttribute('for', 'question-' + i + '-text');
                     text.id = 'question-' + i + '-text';
                     text.name = 'questions[' + i + '][text]';
+                    const idInput = question.querySelector('[data-field="question-id"]');
+                    if (idInput) {
+                        idInput.name = 'questions[' + i + '][id]';
+                    }
                     text.setAttribute('dusk', 'question-' + i + '-text');
                     question.querySelector('[data-action="remove-question"]').setAttribute('dusk', 'remove-question-' + i);
                     question.querySelector('[data-action="add-option"]').setAttribute('dusk', 'add-option-' + i);

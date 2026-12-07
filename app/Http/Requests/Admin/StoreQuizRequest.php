@@ -32,30 +32,7 @@ class StoreQuizRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'material_id' => [
-                'required',
-                'integer',
-                Rule::exists('learning_materials', 'id')->whereNull('deleted_at'),
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    $material = LearningMaterial::find($value);
-
-                    if (! $material) {
-                        return;
-                    }
-
-                    // Jangan hanya mengandalkan dropdown: admin hanya boleh memakai materi miliknya.
-                    if (! $this->user()?->can('update', $material)) {
-                        $fail('Materi tidak valid.');
-
-                        return;
-                    }
-
-                    // Relasi quizzes mengabaikan kuis yang sudah di-soft-delete.
-                    if ($material->quizzes()->exists()) {
-                        $fail('Materi ini sudah memiliki kuis aktif.');
-                    }
-                },
-            ],
+            'material_id' => $this->materialRules(),
             'title' => ['required', 'string', 'max:200'],
             'description' => ['nullable', 'string', 'max:1000'],
             'questions' => ['required', 'array', 'list', 'min:1', 'max:'.self::MAX_QUESTIONS],
@@ -65,6 +42,43 @@ class StoreQuizRequest extends FormRequest
             'questions.*.options.*' => ['array'],
             'questions.*.options.*.text' => ['required', 'string', 'max:500'],
             'questions.*.correct' => ['required', 'integer', 'min:0'],
+        ];
+    }
+
+    /**
+     * Materi wajib, belum terhapus, boleh dikelola pengguna, dan belum punya kuis aktif lain.
+     *
+     * @return array<int, mixed>
+     */
+    protected function materialRules(?Quiz $ignore = null): array
+    {
+        return [
+            'required',
+            'integer',
+            Rule::exists('learning_materials', 'id')->whereNull('deleted_at'),
+            function (string $attribute, mixed $value, Closure $fail) use ($ignore): void {
+                $material = LearningMaterial::find($value);
+
+                if (! $material) {
+                    return;
+                }
+
+                // Jangan hanya mengandalkan dropdown: admin hanya boleh memakai materi miliknya.
+                if (! $this->user()?->can('update', $material)) {
+                    $fail('Materi tidak valid.');
+
+                    return;
+                }
+
+                // Relasi quizzes mengabaikan kuis yang sudah di-soft-delete.
+                $hasActiveQuiz = $material->quizzes()
+                    ->when($ignore, fn ($query) => $query->whereKeyNot($ignore->getKey()))
+                    ->exists();
+
+                if ($hasActiveQuiz) {
+                    $fail('Materi ini sudah memiliki kuis aktif.');
+                }
+            },
         ];
     }
 

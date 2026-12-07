@@ -32,7 +32,8 @@ class QuizAnswer extends Model
 
     public function question(): BelongsTo
     {
-        return $this->belongsTo(Question::class);
+        // Soal versi lama tetap terbaca untuk riwayat walau sudah di-soft-delete.
+        return $this->belongsTo(Question::class)->withTrashed();
     }
 
     public function selectedOption(): BelongsTo

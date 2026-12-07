@@ -235,7 +235,7 @@ class QuizIndexShowTest extends TestCase
             ->assertSee('Belum ada percobaan.');
 
         $this->assertSame(2, substr_count($response->getContent(), 'dusk="answer-key"'));
-        $this->assertSame(2, substr_count($response->getContent(), '<span class="badge text-bg-success">Kunci</span>'));
+        $this->assertSame(2, substr_count($response->getContent(), '<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">Kunci</span>'));
     }
 
     public function test_detail_shows_attempt_summary(): void
