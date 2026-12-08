@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureMandatoryRatingCompleted;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -15,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+        ]);
+
+        $middleware->web(append: [
+            EnsureMandatoryRatingCompleted::class,
         ]);
 
         // User yang sudah login lalu membuka halaman guest (login/daftar) diarahkan ke beranda perannya.

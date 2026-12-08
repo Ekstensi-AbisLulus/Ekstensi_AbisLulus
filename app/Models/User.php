@@ -205,6 +205,118 @@ class User extends Authenticatable
             ->exists();
     }
 
+    /**
+     * Periksa kelayakan pengguna untuk memberi rating rekomendasi pada materi:
+     * 1. Akun harus ber-role user.
+     * 2. Video materi wajib selesai ditonton hingga akhir.
+     * 3. Bila materi memiliki kuis aktif (dengan soal), pengguna wajib menyelesaikan kuis
+     *    dengan skor minimal sesuai konfigurasi Master Rating (min_quiz_score).
+     *
+     * @return array{
+     *     eligible: bool,
+     *     video_completed: bool,
+     *     has_quiz: bool,
+     *     quiz_completed: bool,
+     *     quiz_passed: bool,
+     *     best_score: ?float,
+     *     min_quiz_score: int,
+     *     reason: ?string,
+     * }
+     */
+    public function ratingEligibility(LearningMaterial $material, ?RatingQuestion $config = null): array
+    {
+        $config ??= RatingQuestion::activeConfig();
+        $minScore = (int) ($config->min_quiz_score ?? RatingQuestion::DEFAULT_MIN_QUIZ_SCORE);
+
+        if (! $this->isUser()) {
+            return [
+                'eligible' => false,
+                'video_completed' => false,
+                'has_quiz' => false,
+                'quiz_completed' => false,
+                'quiz_passed' => false,
+                'best_score' => null,
+                'min_quiz_score' => $minScore,
+                'reason' => 'Rating materi hanya dapat diisi oleh akun Pengguna.',
+            ];
+        }
+
+        $videoCompleted = $this->hasCompletedMaterial($material);
+
+        $activeQuizIds = $material->quizzes()
+            ->whereHas('questions')
+            ->pluck('id');
+
+        $hasQuiz = $activeQuizIds->isNotEmpty();
+
+        $bestScoreRaw = $hasQuiz
+            ? $this->quizAttempts()
+                ->whereIn('quiz_id', $activeQuizIds)
+                ->whereNotNull('completed_at')
+                ->max('score')
+            : null;
+
+        $quizCompleted = ! $hasQuiz || $bestScoreRaw !== null;
+        $bestScore = $bestScoreRaw !== null ? (float) $bestScoreRaw : null;
+        $quizPassed = ! $hasQuiz || ($bestScore !== null && $bestScore >= $minScore);
+
+        if (! $videoCompleted) {
+            $reason = $hasQuiz
+                ? "Tonton video hingga selesai dan selesaikan kuis dengan skor minimal {$minScore} untuk membuka form rating."
+                : 'Tonton video hingga selesai untuk membuka form rating.';
+
+            return [
+                'eligible' => false,
+                'video_completed' => false,
+                'has_quiz' => $hasQuiz,
+                'quiz_completed' => $quizCompleted,
+                'quiz_passed' => $quizPassed,
+                'best_score' => $bestScore,
+                'min_quiz_score' => $minScore,
+                'reason' => $reason,
+            ];
+        }
+
+        if ($hasQuiz && ! $quizCompleted) {
+            return [
+                'eligible' => false,
+                'video_completed' => true,
+                'has_quiz' => true,
+                'quiz_completed' => false,
+                'quiz_passed' => false,
+                'best_score' => null,
+                'min_quiz_score' => $minScore,
+                'reason' => "Selesaikan kuis dengan skor minimal {$minScore} untuk membuka form rating.",
+            ];
+        }
+
+        if ($hasQuiz && ! $quizPassed) {
+            $formattedBest = rtrim(rtrim(number_format((float) $bestScore, 2, ',', '.'), '0'), ',');
+
+            return [
+                'eligible' => false,
+                'video_completed' => true,
+                'has_quiz' => true,
+                'quiz_completed' => true,
+                'quiz_passed' => false,
+                'best_score' => $bestScore,
+                'min_quiz_score' => $minScore,
+                'reason' => "Skor kuis tertinggimu ({$formattedBest}) belum mencapai batas minimal {$minScore}. Ulangi kuis untuk membuka form rating.",
+            ];
+        }
+
+        return [
+            'eligible' => true,
+            'video_completed' => true,
+            'has_quiz' => $hasQuiz,
+            'quiz_completed' => $quizCompleted,
+            'quiz_passed' => $quizPassed,
+            'best_score' => $bestScore,
+            'min_quiz_score' => $minScore,
+            'reason' => null,
+        ];
+    }
+
     public function eventRegistrations(): HasMany
     {
         return $this->hasMany(EventRegistration::class);

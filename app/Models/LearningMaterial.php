@@ -236,6 +236,22 @@ class LearningMaterial extends Model
     }
 
     /**
+     * Ekstrak ID video YouTube (11 karakter) dari video_url, null bila bukan URL YouTube.
+     */
+    public function youtubeVideoId(): ?string
+    {
+        if (blank($this->video_url)) {
+            return null;
+        }
+
+        if (preg_match('~(?:youtube(?:-nocookie)?\.com/(?:watch\?.*v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})~i', trim($this->video_url), $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
+    /**
      * Konversi video_url (YouTube / Google Drive) menjadi URL embed (PRD §6.1).
      */
     public function videoEmbedUrl(): ?string
@@ -246,9 +262,8 @@ class LearningMaterial extends Model
 
         $url = trim($this->video_url);
 
-        // YouTube: youtube.com/watch?v=ID, youtu.be/ID, youtube.com/shorts/ID, youtube.com/embed/ID
-        if (preg_match('~(?:youtube(?:-nocookie)?\.com/(?:watch\?.*v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})~i', $url, $matches)) {
-            return 'https://www.youtube.com/embed/'.$matches[1];
+        if ($youtubeId = $this->youtubeVideoId()) {
+            return 'https://www.youtube.com/embed/'.$youtubeId;
         }
 
         // Google Drive: drive.google.com/file/d/ID/view -> /preview

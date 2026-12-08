@@ -14,6 +14,7 @@ use App\Models\HeroSection;
 use App\Models\LearningMaterial;
 use App\Models\LearningReview;
 use App\Models\Quiz;
+use App\Models\RatingQuestion;
 use App\Models\Testimonial;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -366,6 +367,8 @@ class ContentSeeder extends Seeder
      */
     private function seedReviews(array $materials, array $users): void
     {
+        $optionsByScore = RatingQuestion::activeConfig()->options->keyBy('score');
+
         $samples = [
             [5, 'Materinya jelas dan langsung bisa dipraktikkan.'],
             [4, 'Bermanfaat, semoga ada materi lanjutan.'],
@@ -382,6 +385,7 @@ class ContentSeeder extends Seeder
                     'user_id' => $user->id,
                     'material_id' => $material->id,
                     'rating' => $rating,
+                    'rating_option_id' => $optionsByScore->get($rating)?->id,
                     'review_text' => $text,
                 ]);
             }

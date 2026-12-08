@@ -11,6 +11,7 @@ use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\MaterialProgressController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileHistoryController;
@@ -79,6 +80,7 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/kuis/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');
     Route::post('/kuis/{quiz}/submit', [QuizController::class, 'submit'])->name('quizzes.submit');
 
+    Route::post('/e-learning/{material}/progres', [MaterialProgressController::class, 'update'])->name('materials.progress.update');
     Route::post('/e-learning/{material}/ulasan', [ReviewController::class, 'store'])->name('reviews.store');
     Route::put('/e-learning/{material}/ulasan', [ReviewController::class, 'update'])->name('reviews.update');
 
@@ -133,4 +135,7 @@ Route::middleware(['auth', 'role:super_admin'])
 
         Route::get('/testimonials', [SuperAdmin\TestimonialController::class, 'index'])->name('testimonials.index');
         Route::patch('/testimonials/{testimonial}/toggle', [SuperAdmin\TestimonialController::class, 'toggle'])->name('testimonials.toggle');
+
+        Route::get('/master-rating', [SuperAdmin\RatingQuestionController::class, 'edit'])->name('rating-config.edit');
+        Route::put('/master-rating', [SuperAdmin\RatingQuestionController::class, 'update'])->name('rating-config.update');
     });

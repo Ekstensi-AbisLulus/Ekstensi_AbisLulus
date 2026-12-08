@@ -11,6 +11,7 @@
         $score = rtrim(rtrim(number_format($scoreValue, 2, ',', '.'), '0'), ',');
         $canRetry = ! $quiz->trashed() && (! $material || $material->isVisible());
         $total = $attempt->correct_count + $attempt->incorrect_count;
+        $forceImmediateOpen = $errors->has('rating_option_id') || session()->has('force_open_rating_modal');
 
         [$tone, $icon, $headline, $message] = match (true) {
             $scoreValue >= 80 => ['success', 'trophy-fill', 'Luar biasa!', 'Pemahamanmu terhadap materi ini sudah sangat baik.'],
@@ -62,6 +63,25 @@
                     @endif
                 </div>
             </div>
+
+            @if ($material && $ratingQuestion && $ratingEligibility)
+                @if (! $ratingEligibility['eligible'])
+                    <div class="card border-0 shadow-sm mb-4" dusk="quiz-result-rating-locked">
+                        <div class="card-body p-3 p-md-4 d-flex align-items-start gap-2 small text-secondary">
+                            <i class="bi bi-lock-fill mt-1 flex-shrink-0" aria-hidden="true"></i>
+                            <div>
+                                <div class="fw-semibold text-body mb-1">Rating materi belum terbuka</div>
+                                <div>{{ $ratingEligibility['reason'] }}</div>
+                            </div>
+                        </div>
+                    </div>
+                @elseif ($userReview === null)
+                    <div class="alert alert-info border-0 shadow-sm d-flex align-items-center gap-2 small mb-4" role="status" dusk="quiz-result-scroll-hint">
+                        <i class="bi bi-arrow-down-circle-fill flex-shrink-0" aria-hidden="true"></i>
+                        <span>Tinjau ringkasan hasil kuis hingga bagian akhir — pop-up rating rekomendasi wajib akan muncul otomatis setelah selesai.</span>
+                    </div>
+                @endif
+            @endif
 
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <h2 class="h5 fw-bold mb-0">Ringkasan Jawaban</h2>
@@ -132,20 +152,48 @@
                 @endforeach
             @endif
 
+            <div id="quiz-result-end-sentinel" data-rating-scroll-sentinel="quizResultRatingModal" dusk="quiz-result-end-sentinel" aria-hidden="true"></div>
+
             <div class="card border-0 shadow-sm mt-4">
                 <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <a href="{{ $backUrl }}" class="btn btn-outline-secondary" dusk="back-to-material">
                         <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Kembali ke Materi
                     </a>
-                    @if ($canRetry)
-                        <a href="{{ route('quizzes.show', $quiz) }}" class="btn btn-primary px-4" dusk="retry-quiz">
-                            <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Ulangi Kuis
-                        </a>
-                    @endif
+                    <div class="d-flex flex-wrap gap-2">
+                        @if ($material && $ratingQuestion && ($ratingEligibility['eligible'] ?? false))
+                            <button
+                                type="button"
+                                class="btn btn-outline-primary"
+                                data-bs-toggle="modal"
+                                data-bs-target="#quizResultRatingModal"
+                                dusk="open-rating-modal"
+                            >
+                                <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i>{{ $userReview ? 'Ubah Rating' : 'Beri Rating Materi' }}
+                            </button>
+                        @endif
+                        @if ($canRetry)
+                            <a href="{{ route('quizzes.show', $quiz) }}" class="btn btn-primary px-4" dusk="retry-quiz">
+                                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Ulangi Kuis
+                            </a>
+                        @endif
+                    </div>
                 </div>
             </div>
         </div>
     </section>
+
+    @if ($material && $ratingQuestion && ($ratingEligibility['eligible'] ?? false))
+        @include('partials.material-rating-modal', [
+            'modalId' => 'quizResultRatingModal',
+            'material' => $material,
+            'ratingQuestion' => $ratingQuestion,
+            'userReview' => $userReview,
+            'fromAttempt' => $attempt->id,
+            'idPrefix' => 'result-rating-option',
+            'autoOpen' => $forceImmediateOpen,
+            'openOnScrollEnd' => $userReview === null && ! $forceImmediateOpen,
+        ])
+    @endif
 @endsection
 
 @push('scripts')

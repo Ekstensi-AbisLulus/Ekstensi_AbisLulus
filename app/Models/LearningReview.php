@@ -14,6 +14,7 @@ class LearningReview extends Model
         'user_id',
         'material_id',
         'rating',
+        'rating_option_id',
         'review_text',
     ];
 
@@ -21,12 +22,21 @@ class LearningReview extends Model
     {
         return [
             'rating' => 'integer',
+            'rating_option_id' => 'integer',
         ];
     }
 
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Opsi rating yang dipilih (tetap terbaca walau opsi sudah di-soft-delete oleh Super Admin).
+     */
+    public function ratingOption(): BelongsTo
+    {
+        return $this->belongsTo(RatingOption::class, 'rating_option_id')->withTrashed();
     }
 
     /**
