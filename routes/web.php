@@ -89,6 +89,7 @@ Route::middleware(['auth', 'role:user'])->group(function () {
 
     Route::post('/testimoni', [TestimonialController::class, 'store'])->name('testimonials.store');
     Route::put('/testimoni', [TestimonialController::class, 'update'])->name('testimonials.update');
+    Route::post('/testimoni/tunda', [TestimonialController::class, 'dismiss'])->name('testimonials.dismiss');
 });
 
 /*
@@ -134,6 +135,7 @@ Route::middleware(['auth', 'role:super_admin'])
         Route::resource('articles', SuperAdmin\ArticleController::class);
 
         Route::get('/testimonials', [SuperAdmin\TestimonialController::class, 'index'])->name('testimonials.index');
+        Route::put('/testimonials/question', [SuperAdmin\TestimonialController::class, 'updateQuestion'])->name('testimonials.question.update');
         Route::patch('/testimonials/{testimonial}/toggle', [SuperAdmin\TestimonialController::class, 'toggle'])->name('testimonials.toggle');
 
         Route::get('/master-rating', [SuperAdmin\RatingQuestionController::class, 'edit'])->name('rating-config.edit');

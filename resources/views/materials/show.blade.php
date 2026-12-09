@@ -103,16 +103,42 @@
                                     ></div>
                                 </div>
 
-                                @unless ($videoCompleted)
+                                @if ($isYoutubeVideo)
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <button
+                                                type="button"
+                                                class="btn btn-outline-secondary btn-sm py-0 px-2"
+                                                data-rewind-btn
+                                                dusk="video-rewind-button"
+                                                disabled
+                                            >
+                                                <i class="bi bi-skip-backward-fill me-1" aria-hidden="true"></i>Mundur 10 detik
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="btn btn-outline-secondary btn-sm py-0 px-2"
+                                                data-restart-btn
+                                                dusk="video-restart-button"
+                                                disabled
+                                            >
+                                                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Ulang dari awal
+                                            </button>
+                                        </div>
+                                        <span class="small text-secondary">
+                                            <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Kecepatan maks. 1x · bebas mundur untuk review ulang
+                                        </span>
+                                    </div>
+                                @elseif (! $videoCompleted)
                                     <div class="small text-secondary mt-2">
                                         <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
-                                        Tonton video secara berurutan hingga selesai (skip maju dinonaktifkan sementara) untuk membuka kuis dan rating materi.
+                                        Tonton video hingga selesai untuk membuka kuis dan rating materi.
                                     </div>
-                                @endunless
+                                @endif
 
                                 <div class="alert alert-warning py-2 px-3 small mt-2 mb-0 d-none" role="alert" data-skip-warning dusk="video-skip-warning">
                                     <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
-                                    Video tidak dapat dipercepat melewati bagian yang belum ditonton. Tonton secara berurutan hingga selesai.
+                                    <span data-skip-warning-text>Video tidak dapat dipercepat atau dilewati maju. Anda tetap dapat memundurkan video untuk menyimak atau review ulang.</span>
                                 </div>
 
                                 <div class="alert alert-success py-2 px-3 small mt-2 mb-0 d-none" role="status" data-completed-notice dusk="video-completed-notice"></div>

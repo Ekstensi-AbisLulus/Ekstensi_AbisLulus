@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleUserSeeder::class,
             RatingQuestionSeeder::class,
+            TestimonialQuestionSeeder::class,
         ]);
 
         // Data contoh hanya untuk development (PRD §6.3).

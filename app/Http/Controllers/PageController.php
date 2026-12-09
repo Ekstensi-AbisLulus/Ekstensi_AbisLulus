@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\HeroSection;
 use App\Models\LearningMaterial;
 use App\Models\RatingQuestion;
+use App\Models\Testimonial;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
@@ -29,11 +30,20 @@ class PageController extends Controller
 
         [$recommendedMaterials, $topRecommendationLabel] = $this->recommendedMaterials();
 
+        $testimonials = Schema::hasTable('testimonials')
+            ? Testimonial::visible()
+                ->with('user.profile')
+                ->latest('id')
+                ->take(Testimonial::MAX_LANDING_VISIBLE)
+                ->get()
+            : collect();
+
         return view('landing', compact(
             'heroSections',
             'latestArticles',
             'recommendedMaterials',
             'topRecommendationLabel',
+            'testimonials',
         ));
     }
 

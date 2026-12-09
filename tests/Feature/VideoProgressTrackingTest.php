@@ -47,6 +47,10 @@ class VideoProgressTrackingTest extends TestCase
             ->get(route('materials.show', $material))
             ->assertOk()
             ->assertSee('dusk="video-progress-panel"', false)
+            ->assertSee('dusk="video-rewind-button"', false)
+            ->assertSee('dusk="video-restart-button"', false)
+            ->assertSee('Mundur 10 detik')
+            ->assertSee('Ulang dari awal')
             ->assertSee('enablejsapi=1')
             ->assertSee('Progres Menonton')
             ->assertSee('0%');
@@ -106,6 +110,22 @@ class VideoProgressTrackingTest extends TestCase
             ->get(route('quizzes.show', $quiz))
             ->assertRedirect(route('materials.show', $material))
             ->assertSessionHas('error');
+
+        // Reopen halaman 15 menit kemudian tetap tidak boleh langsung skip ke detik 600.
+        $this->travel(15)->minutes();
+        $this->actingAs($user)->get(route('materials.show', $material))->assertOk();
+
+        $this->actingAs($user)
+            ->postJson(route('materials.progress.update', $material), [
+                'watched_seconds' => 600,
+                'duration_seconds' => 600,
+                'ended' => true,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'completed' => false,
+                'skipped' => true,
+            ]);
     }
 
     public function test_watching_video_normally_to_end_marks_completed_and_unlocks_quiz(): void
@@ -138,7 +158,7 @@ class VideoProgressTrackingTest extends TestCase
                 'quiz_unlocked' => false,
             ]);
 
-        // Rewind ke detik 15 tidak boleh mengurangi max_watched_seconds.
+        // Rewind ke detik 15 tidak boleh mengurangi max_watched_seconds dan bukan dianggap skip.
         $this->travel(5)->seconds();
         $this->actingAs($user)
             ->postJson(route('materials.progress.update', $material), [
@@ -149,10 +169,25 @@ class VideoProgressTrackingTest extends TestCase
             ->assertJson([
                 'max_watched_seconds' => 40,
                 'completed' => false,
+                'skipped' => false,
             ]);
 
-        // Menonton sisa video hingga selesai (detik 100).
-        $this->travel(60)->seconds();
+        // Mencoba mempercepat 2x (hanya 10 detik nyata berlalu tapi lapor +35 detik ke detik 75) -> ditahan!
+        $this->travel(10)->seconds();
+        $this->actingAs($user)
+            ->postJson(route('materials.progress.update', $material), [
+                'watched_seconds' => 75,
+                'duration_seconds' => 100,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'max_watched_seconds' => 60,
+                'completed' => false,
+                'skipped' => true,
+            ]);
+
+        // Menonton sisa video secara normal (1x) hingga selesai (detik 100).
+        $this->travel(45)->seconds();
         $this->actingAs($user)
             ->postJson(route('materials.progress.update', $material), [
                 'watched_seconds' => 100,

@@ -66,10 +66,19 @@ class EnsureMandatoryRatingCompleted
             return $next($request);
         }
 
+        $message = 'Harap lengkapi dan kirim rating rekomendasi materi terlebih dahulu sebelum melakukan aktivitas lain.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'redirect' => $this->redirectTarget($user->id, $material, $attemptId),
+            ], 423);
+        }
+
         return redirect()
             ->to($this->redirectTarget($user->id, $material, $attemptId))
             ->with('force_open_rating_modal', true)
-            ->with('error', 'Harap lengkapi dan kirim rating rekomendasi materi terlebih dahulu sebelum melakukan aktivitas lain.');
+            ->with('error', $message);
     }
 
     private function isAllowedWhilePending(Request $request, LearningMaterial $material): bool

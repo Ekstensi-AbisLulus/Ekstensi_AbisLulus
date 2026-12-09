@@ -8,6 +8,7 @@
         $latestArticles = $latestArticles ?? collect();
         $recommendedMaterials = $recommendedMaterials ?? collect();
         $topRecommendationLabel = $topRecommendationLabel ?? 'Sangat Merekomendasikan';
+        $testimonials = $testimonials ?? collect();
     @endphp
 
     @if ($heroSections->count() > 1)
@@ -320,18 +321,108 @@
         </div>
     </section>
 
-    {{-- Placeholder Testimoni --}}
-    <section class="section bg-white">
+    {{-- Section Testimoni Pengguna (Slider Multi-Kartu, maks. 10 pilihan Super Admin) --}}
+    <section class="section bg-white" dusk="landing-testimonials">
         <div class="container">
-            <div class="text-center mb-4">
+            <div class="text-center mb-5">
                 <span class="landing-eyebrow">Cerita Pengguna</span>
-                <h2 class="section-title">Testimoni</h2>
+                <h2 class="section-title mb-2">Testimoni</h2>
+                <p class="panel-muted mb-0">Pengalaman lulusan dan peserta dalam mempersiapkan karier bersama AbisLulus.</p>
             </div>
-            <div class="card landing-empty p-5 text-center panel-muted">
-                <span class="icon-box bg-warning-subtle text-warning-emphasis mx-auto mb-3" aria-hidden="true"><i class="bi bi-chat-quote"></i></span>
-                <p class="fw-medium text-body mb-1">Segera hadir.</p>
-                <p class="small mb-0">Cerita dan pengalaman pengguna AbisLulus akan tampil di bagian ini.</p>
-            </div>
+
+            @if ($testimonials->isEmpty())
+                <div class="card landing-empty p-5 text-center panel-muted" dusk="testimonials-empty">
+                    <span class="icon-box bg-warning-subtle text-warning-emphasis mx-auto mb-3" aria-hidden="true"><i class="bi bi-chat-quote"></i></span>
+                    <p class="fw-medium text-body mb-1">Belum ada testimoni pengguna.</p>
+                    <p class="small mb-0">Cerita dan pengalaman pengguna AbisLulus akan tampil di bagian ini.</p>
+                </div>
+            @else
+                @php
+                    $testimonialSlides = $testimonials->chunk(3);
+                @endphp
+
+                <div id="testimonialCarousel" class="carousel slide" data-bs-ride="carousel" data-bs-interval="7000" dusk="testimonial-carousel">
+                    <div class="carousel-inner">
+                        @foreach ($testimonialSlides as $slideIndex => $slideItems)
+                            <div class="carousel-item @if ($loop->first) active @endif" dusk="testimonial-slide-{{ $slideIndex }}">
+                                <div class="row g-4 justify-content-center">
+                                    @foreach ($slideItems as $testimonial)
+                                        @php
+                                            $profile = $testimonial->user?->profile;
+                                            $subtitleParts = array_filter([
+                                                $profile?->education_level?->label(),
+                                                $profile?->institution,
+                                            ]);
+                                            $authorSubtitle = $subtitleParts !== []
+                                                ? implode(' · ', $subtitleParts)
+                                                : 'Pengguna AbisLulus';
+                                        @endphp
+                                        <div class="col-12 col-md-6 col-lg-4">
+                                            <article class="card h-100 border-0 shadow-sm p-4 d-flex flex-column" dusk="landing-testimonial-card">
+                                                <div class="text-primary opacity-25 mb-2" style="line-height: 1;">
+                                                    <i class="bi bi-quote fs-1" aria-hidden="true"></i>
+                                                </div>
+                                                <p class="text-body text-break mb-4 flex-grow-1" style="white-space: pre-line;">
+                                                    &ldquo;{{ $testimonial->content }}&rdquo;
+                                                </p>
+                                                <div class="d-flex align-items-center gap-3 pt-3 border-top mt-auto">
+                                                    @include('partials.avatar', ['user' => $testimonial->user, 'class' => 'flex-shrink-0'])
+                                                    <div class="overflow-hidden">
+                                                        <div class="fw-semibold text-truncate">{{ $testimonial->user?->name ?? 'Pengguna AbisLulus' }}</div>
+                                                        <div class="small panel-muted text-truncate">{{ $authorSubtitle }}</div>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    @if ($testimonialSlides->count() > 1)
+                        <div class="d-flex align-items-center justify-content-center gap-3 mt-4" dusk="testimonial-carousel-controls">
+                            <button
+                                class="btn btn-outline-primary btn-sm rounded-circle d-inline-flex align-items-center justify-content-center"
+                                style="width: 38px; height: 38px;"
+                                type="button"
+                                data-bs-target="#testimonialCarousel"
+                                data-bs-slide="prev"
+                                aria-label="Testimoni sebelumnya"
+                                dusk="testimonial-prev"
+                            >
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                            </button>
+
+                            <div class="d-flex align-items-center gap-2">
+                                @foreach ($testimonialSlides as $slideIndex => $unused)
+                                    <button
+                                        type="button"
+                                        data-bs-target="#testimonialCarousel"
+                                        data-bs-slide-to="{{ $slideIndex }}"
+                                        class="btn p-0 border-0 rounded-pill {{ $loop->first ? 'bg-primary' : 'bg-secondary bg-opacity-25' }}"
+                                        style="width: 24px; height: 6px;"
+                                        @if ($loop->first) aria-current="true" @endif
+                                        aria-label="Slide testimoni {{ $slideIndex + 1 }}"
+                                    ></button>
+                                @endforeach
+                            </div>
+
+                            <button
+                                class="btn btn-outline-primary btn-sm rounded-circle d-inline-flex align-items-center justify-content-center"
+                                style="width: 38px; height: 38px;"
+                                type="button"
+                                data-bs-target="#testimonialCarousel"
+                                data-bs-slide="next"
+                                aria-label="Testimoni berikutnya"
+                                dusk="testimonial-next"
+                            >
+                                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    @endif
+                </div>
+            @endif
         </div>
     </section>
 @endsection

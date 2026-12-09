@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrganizationType;
+use App\Enums\RegistrationStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Notifications\ResetPasswordNotification;
@@ -20,6 +21,10 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const TESTIMONIAL_MIN_ACTIVITIES = 5;
+
+    public const TESTIMONIAL_REPROMPT_STEP = 3;
+
     /**
      * @var list<string>
      */
@@ -29,6 +34,7 @@ class User extends Authenticatable
         'password',
         'role',
         'status',
+        'testimonial_prompt_dismissed_at_count',
     ];
 
     /**
@@ -59,6 +65,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => UserRole::class,
             'status' => UserStatus::class,
+            'testimonial_prompt_dismissed_at_count' => 'integer',
         ];
     }
 
@@ -343,5 +350,82 @@ class User extends Authenticatable
     public function testimonials(): HasMany
     {
         return $this->hasMany(Testimonial::class);
+    }
+
+    /**
+     * Total riwayat aktivitas pengguna dari E-Learning, Kuis, dan Kegiatan (atau gabungannya):
+     * - E-Learning: seluruh materi yang tercatat di riwayat (material_progress)
+     * - Kuis: seluruh percobaan kuis yang sudah diselesaikan (quiz_attempts.completed_at)
+     * - Kegiatan: seluruh pendaftaran/kehadiran kegiatan aktif (tidak dibatalkan)
+     */
+    public function completedActivityCount(): int
+    {
+        $learningActivities = MaterialProgress::query()
+            ->where('user_id', $this->id)
+            ->count();
+
+        $quizActivities = QuizAttempt::query()
+            ->where('user_id', $this->id)
+            ->whereNotNull('completed_at')
+            ->count();
+
+        $eventActivities = EventRegistration::query()
+            ->where('user_id', $this->id)
+            ->where('status', '!=', RegistrationStatus::Cancelled)
+            ->count();
+
+        return $learningActivities + $quizActivities + $eventActivities;
+    }
+
+    /**
+     * Pengguna memenuhi syarat mengisi testimoni (hanya role user, belum pernah mengisi,
+     * dan total aktivitas selesai >= 5).
+     */
+    public function canSubmitTestimonial(?int $completedCount = null, ?bool $hasSubmitted = null): bool
+    {
+        if (! $this->isUser()) {
+            return false;
+        }
+
+        $hasSubmitted ??= $this->testimonials()->exists();
+
+        if ($hasSubmitted) {
+            return false;
+        }
+
+        $completedCount ??= $this->completedActivityCount();
+
+        return $completedCount >= self::TESTIMONIAL_MIN_ACTIVITIES;
+    }
+
+    /**
+     * Apakah pop-up testimoni perlu ditampilkan kepada pengguna:
+     * - mulai muncul saat aktivitas selesai >= 5,
+     * - bila pernah ditunda ("Nanti Saja"), muncul lagi setelah +3 aktivitas baru,
+     * - berhenti permanen setelah pengguna mengisi testimoni.
+     */
+    public function shouldShowTestimonialPrompt(?int $completedCount = null, ?bool $hasSubmitted = null): bool
+    {
+        if (! $this->isUser()) {
+            return false;
+        }
+
+        $hasSubmitted ??= $this->testimonials()->exists();
+
+        if ($hasSubmitted) {
+            return false;
+        }
+
+        $completedCount ??= $this->completedActivityCount();
+
+        if ($completedCount < self::TESTIMONIAL_MIN_ACTIVITIES) {
+            return false;
+        }
+
+        if ($this->testimonial_prompt_dismissed_at_count === null) {
+            return true;
+        }
+
+        return $completedCount >= ($this->testimonial_prompt_dismissed_at_count + self::TESTIMONIAL_REPROMPT_STEP);
     }
 }

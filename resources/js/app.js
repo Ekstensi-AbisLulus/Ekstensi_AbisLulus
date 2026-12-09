@@ -5,6 +5,7 @@ import './password-toggle';
 import './panel-form';
 import './avatar-preview';
 import './video-progress';
+import './testimonial-prompt';
 
 window.bootstrap = bootstrap;
 

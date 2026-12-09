@@ -65,46 +65,49 @@
                 @if ($course->materials->isEmpty())
                     <div class="p-4 text-center text-secondary small">Belum ada video di kursus ini.</div>
                 @else
-                    <ol class="list-group list-group-flush list-group-numbered" dusk="course-material-list">
+                    <ol class="list-group list-group-flush list-unstyled mb-0" dusk="course-material-list">
                         @foreach ($course->materials as $material)
                             <li class="list-group-item p-3 p-md-4" dusk="course-material-item-{{ $material->id }}">
-                                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-2 ms-2">
-                                    <div class="me-auto">
-                                        <a href="{{ route('admin.materials.show', $material) }}" class="fw-semibold text-decoration-none">{{ $material->title }}</a>
-                                        <div class="small text-secondary mt-1">
-                                            Urutan {{ $material->sort_order }}
-                                            @if ($material->durationLabel())
-                                                · {{ $material->durationLabel() }}
-                                            @endif
-                                        </div>
+                                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-start gap-2">
+                                    <div class="d-flex align-items-start gap-2 me-auto">
+                                        <span class="badge rounded-pill text-bg-light border text-body flex-shrink-0 mt-1">{{ $loop->iteration }}</span>
+                                        <div>
+                                            <a href="{{ route('admin.materials.show', $material) }}" class="fw-semibold text-decoration-none">{{ $material->title }}</a>
+                                            <div class="small text-secondary mt-1">
+                                                Urutan {{ $material->sort_order }}
+                                                @if ($material->durationLabel())
+                                                    · {{ $material->durationLabel() }}
+                                                @endif
+                                            </div>
 
-                                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2" dusk="course-material-rating-{{ $material->id }}">
-                                            @if ($material->reviews_count > 0)
-                                                <span class="badge text-bg-warning">
-                                                    <i class="bi bi-star-fill me-1" aria-hidden="true"></i>{{ number_format($material->average_rating, 1) }} / {{ number_format($maxRatingScale, 1) }}
-                                                </span>
-                                                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
-                                                    <i class="bi bi-hand-thumbs-up-fill me-1" aria-hidden="true"></i>{{ $material->top_recommendations_count }} {{ $topOptionLabel }}
-                                                </span>
-                                                <span class="small text-secondary">
-                                                    ({{ $material->reviews_count }} rating)
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    class="btn btn-link btn-sm p-0 text-decoration-none"
-                                                    data-bs-toggle="collapse"
-                                                    data-bs-target="#material-rating-detail-{{ $material->id }}"
-                                                    aria-expanded="false"
-                                                    aria-controls="material-rating-detail-{{ $material->id }}"
-                                                    dusk="toggle-rating-detail-{{ $material->id }}"
-                                                >
-                                                    Lihat Rincian Rating <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                                                </button>
-                                            @else
-                                                <span class="small text-secondary">
-                                                    <i class="bi bi-star me-1" aria-hidden="true"></i>Belum ada rating
-                                                </span>
-                                            @endif
+                                            <div class="d-flex flex-wrap align-items-center gap-2 mt-2" dusk="course-material-rating-{{ $material->id }}">
+                                                @if ($material->reviews_count > 0)
+                                                    <span class="badge text-bg-warning">
+                                                        <i class="bi bi-star-fill me-1" aria-hidden="true"></i>{{ number_format($material->average_rating, 1) }} / {{ number_format($maxRatingScale, 1) }}
+                                                    </span>
+                                                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+                                                        <i class="bi bi-hand-thumbs-up-fill me-1" aria-hidden="true"></i>{{ $material->top_recommendations_count }} {{ $topOptionLabel }}
+                                                    </span>
+                                                    <span class="small text-secondary">
+                                                        ({{ $material->reviews_count }} rating)
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-link btn-sm p-0 text-decoration-none"
+                                                        data-bs-toggle="collapse"
+                                                        data-bs-target="#material-rating-detail-{{ $material->id }}"
+                                                        aria-expanded="false"
+                                                        aria-controls="material-rating-detail-{{ $material->id }}"
+                                                        dusk="toggle-rating-detail-{{ $material->id }}"
+                                                    >
+                                                        Lihat Rincian Rating <i class="bi bi-chevron-down" aria-hidden="true"></i>
+                                                    </button>
+                                                @else
+                                                    <span class="small text-secondary">
+                                                        <i class="bi bi-star me-1" aria-hidden="true"></i>Belum ada rating
+                                                    </span>
+                                                @endif
+                                            </div>
                                         </div>
                                     </div>
 
@@ -119,7 +122,7 @@
 
                                 @if ($material->reviews_count > 0)
                                     <div
-                                        class="collapse mt-3 ms-2"
+                                        class="collapse mt-3"
                                         id="material-rating-detail-{{ $material->id }}"
                                         dusk="course-material-rating-detail-{{ $material->id }}"
                                     >

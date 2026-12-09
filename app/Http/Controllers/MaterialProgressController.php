@@ -15,11 +15,11 @@ use Illuminate\Support\Facades\DB;
 class MaterialProgressController extends Controller
 {
     /**
-     * Toleransi batas kecepatan putar (2x) + buffer jeda jaringan/interval heartbeat (detik).
+     * Kecepatan putar maksimal 1x (tidak dapat dipercepat) + buffer jeda jaringan/heartbeat (detik).
      */
-    public const MAX_PLAYBACK_RATE = 2;
+    public const MAX_PLAYBACK_RATE = 1;
 
-    public const HEARTBEAT_BUFFER_SECONDS = 15;
+    public const HEARTBEAT_BUFFER_SECONDS = 10;
 
     /**
      * Proporsi minimal durasi video yang harus ditonton agar dianggap selesai.
@@ -75,7 +75,7 @@ class MaterialProgressController extends Controller
             }
 
             $previousMax = (int) ($progress?->max_watched_seconds ?? 0);
-            $referenceTimestamp = $progress?->last_seen_at?->timestamp ?? (int) $startedTimestamp;
+            $referenceTimestamp = max((int) ($progress?->last_seen_at?->timestamp ?? 0), (int) $startedTimestamp);
             $elapsedRealSeconds = max(0, $now->timestamp - $referenceTimestamp);
             $maxAllowedAdvance = ($elapsedRealSeconds * self::MAX_PLAYBACK_RATE) + self::HEARTBEAT_BUFFER_SECONDS;
             $maxAllowedWatched = $previousMax + $maxAllowedAdvance;

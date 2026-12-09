@@ -1,8 +1,10 @@
 /**
- * A1 — Pelacakan progres menonton video & pencegahan skip maju.
- * - YouTube: memakai YouTube IFrame Player API (mendeteksi posisi tonton real-time,
- *   mengembalikan pemutar bila user mencoba skip maju melewati maxWatchedSeconds,
- *   dan membuka kuis/rating otomatis saat video selesai).
+ * A1 — Pelacakan progres menonton video, larangan mempercepat/skip maju, dan kebebasan rewind/review ulang.
+ * - YouTube: memakai YouTube IFrame Player API:
+ *   1. Kecepatan putar dibatasi maksimal 1x (onPlaybackRateChange + polling).
+ *   2. Skip/geser maju melewati maxWatchedSeconds langsung ditarik kembali.
+ *   3. Mundur/rewind ke bagian sebelumnya selalu diperbolehkan (tanpa mengurangi maxWatchedSeconds),
+ *      dilengkapi tombol pintas Mundur 10 detik & Ulang dari awal.
  * - Non-YouTube (mis. Google Drive): fallback penghitung waktu tonton aktif saat tab terlihat.
  */
 (function () {
@@ -16,14 +18,15 @@
     const isYoutube = tracker.dataset.isYoutube === 'true';
     const iframeId = tracker.dataset.iframeId;
     const quizUrl = tracker.dataset.quizUrl || '';
-    const hasQuiz = tracker.dataset.hasQuiz === 'true';
 
     let maxWatched = parseInt(tracker.dataset.initialWatched || '0', 10) || 0;
     let duration = parseInt(tracker.dataset.duration || '0', 10) || 0;
     let completed = tracker.dataset.completed === 'true';
     let lastSyncedWatched = maxWatched;
     let lastSyncAt = 0;
+    let lastForceSyncAt = 0;
     let isSyncing = false;
+    let pendingEndedSync = false;
     let warningTimeout = null;
 
     const progressBar = tracker.querySelector('[data-progress-bar]');
@@ -31,7 +34,12 @@
     const progressTime = tracker.querySelector('[data-progress-time]');
     const progressBadge = tracker.querySelector('[data-progress-badge]');
     const skipWarning = tracker.querySelector('[data-skip-warning]');
+    const skipWarningText = tracker.querySelector('[data-skip-warning-text]');
     const completedNotice = tracker.querySelector('[data-completed-notice]');
+    const rewindButton = tracker.querySelector('[data-rewind-btn]');
+    const restartButton = tracker.querySelector('[data-restart-btn]');
+
+    const DEFAULT_SKIP_MESSAGE = 'Video tidak dapat dipercepat atau dilewati maju. Anda tetap dapat memundurkan video untuk menyimak atau review ulang.';
 
     function formatTime(totalSeconds) {
         const seconds = Math.max(0, Math.floor(totalSeconds));
@@ -79,9 +87,12 @@
         }
     }
 
-    function showSkipWarning() {
+    function showSkipWarning(message = DEFAULT_SKIP_MESSAGE) {
         if (!skipWarning) {
             return;
+        }
+        if (skipWarningText) {
+            skipWarningText.textContent = message;
         }
         skipWarning.classList.remove('d-none');
         if (warningTimeout) {
@@ -126,17 +137,32 @@
     }
 
     async function syncProgress({ force = false, ended = false } = {}) {
-        if (!endpoint || isSyncing) {
+        if (!endpoint) {
+            return null;
+        }
+
+        if (isSyncing) {
+            // Jangan sampai sinyal video selesai (ended) hilang bila heartbeat sebelumnya masih berjalan.
+            if (ended) {
+                pendingEndedSync = true;
+            }
             return null;
         }
 
         const now = Date.now();
+        if (force && !ended && (now - lastForceSyncAt < 2000)) {
+            return null;
+        }
+
         if (!force && !ended && (maxWatched - lastSyncedWatched < 5) && (now - lastSyncAt < 8000)) {
             return null;
         }
 
         isSyncing = true;
         lastSyncAt = now;
+        if (force) {
+            lastForceSyncAt = now;
+        }
 
         try {
             const payload = {
@@ -205,6 +231,10 @@
             return null;
         } finally {
             isSyncing = false;
+            if (pendingEndedSync && !completed) {
+                pendingEndedSync = false;
+                syncProgress({ force: true, ended: true });
+            }
         }
     }
 
@@ -224,10 +254,45 @@
             }
         }
 
+        function enforceNormalPlaybackRate() {
+            if (!player || typeof player.getPlaybackRate !== 'function') {
+                return;
+            }
+
+            const rate = player.getPlaybackRate();
+            if (typeof rate === 'number' && rate > 1) {
+                player.setPlaybackRate?.(1);
+                showSkipWarning('Kecepatan putar tidak dapat dipercepat melebihi 1x. Anda tetap dapat memundurkan video untuk menyimak ulang.');
+            }
+        }
+
+        function enforceForwardSeekGuard() {
+            if (!player || typeof player.getCurrentTime !== 'function') {
+                return false;
+            }
+
+            const current = player.getCurrentTime() || 0;
+
+            // Hanya melarang skip maju melewati bagian yang belum ditonton; mundur/rewind selalu bebas.
+            if (!completed && current > maxWatched + 1.8) {
+                showSkipWarning();
+                player.seekTo(maxWatched, true);
+                return true;
+            }
+
+            return false;
+        }
+
         function startPolling() {
             stopPolling();
             pollTimer = window.setInterval(() => {
                 if (!player || typeof player.getCurrentTime !== 'function') {
+                    return;
+                }
+
+                enforceNormalPlaybackRate();
+
+                if (enforceForwardSeekGuard()) {
                     return;
                 }
 
@@ -238,13 +303,7 @@
                     duration = Math.ceil(ytDuration);
                 }
 
-                // Pencegahan skip maju selama video belum pernah ditonton sampai selesai.
-                if (!completed && current > maxWatched + 2.5) {
-                    showSkipWarning();
-                    player.seekTo(maxWatched, true);
-                    return;
-                }
-
+                // Mundur/rewind tidak menurunkan maxWatched, sehingga progres tonton tetap terjaga.
                 if (current > maxWatched) {
                     maxWatched = Math.floor(current);
                     updateProgressUi();
@@ -255,7 +314,31 @@
                 } else if (!completed) {
                     syncProgress();
                 }
-            }, 500);
+            }, 250);
+        }
+
+        function bindReviewButtons() {
+            if (rewindButton) {
+                rewindButton.disabled = false;
+                rewindButton.addEventListener('click', () => {
+                    if (!player || typeof player.getCurrentTime !== 'function') {
+                        return;
+                    }
+                    const current = player.getCurrentTime() || 0;
+                    player.seekTo(Math.max(0, current - 10), true);
+                });
+            }
+
+            if (restartButton) {
+                restartButton.disabled = false;
+                restartButton.addEventListener('click', () => {
+                    if (!player || typeof player.seekTo !== 'function') {
+                        return;
+                    }
+                    player.seekTo(0, true);
+                    player.playVideo?.();
+                });
+            }
         }
 
         function attachPlayer() {
@@ -271,12 +354,30 @@
                             duration = Math.ceil(ytDuration);
                             updateProgressUi();
                         }
+                        enforceNormalPlaybackRate();
+                        bindReviewButtons();
+                    },
+                    onPlaybackRateChange: (event) => {
+                        if (typeof event.data === 'number' && event.data > 1) {
+                            event.target.setPlaybackRate?.(1);
+                            showSkipWarning('Kecepatan putar tidak dapat dipercepat melebihi 1x. Anda tetap dapat memundurkan video untuk menyimak ulang.');
+                        }
                     },
                     onStateChange: (event) => {
                         const states = window.YT.PlayerState;
+                        enforceNormalPlaybackRate();
+
                         if (event.data === states.PLAYING) {
+                            enforceForwardSeekGuard();
+                            if (!completed) {
+                                // Segarkan last_seen_at di server saat mulai/melanjutkan putar agar jeda idle lama tidak dihitung tonton.
+                                syncProgress({ force: true });
+                            }
                             startPolling();
-                        } else if (event.data === states.PAUSED || event.data === states.BUFFERING) {
+                        } else if (event.data === states.BUFFERING) {
+                            enforceForwardSeekGuard();
+                        } else if (event.data === states.PAUSED) {
+                            enforceForwardSeekGuard();
                             stopPolling();
                             if (!completed) {
                                 syncProgress({ force: true });
@@ -364,7 +465,7 @@
 
     if (isYoutube) {
         initYoutubeTracker();
-    } else if (!completed && (hasQuiz || !completed)) {
+    } else if (!completed) {
         initFallbackTimerTracker();
     }
 })();
