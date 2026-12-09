@@ -6,7 +6,8 @@
     @php
         $heroSections = $heroSections ?? collect();
         $latestArticles = $latestArticles ?? collect();
-        $popularMaterials = $popularMaterials ?? collect();
+        $recommendedMaterials = $recommendedMaterials ?? collect();
+        $topRecommendationLabel = $topRecommendationLabel ?? 'Sangat Merekomendasikan';
     @endphp
 
     @if ($heroSections->count() > 1)
@@ -180,39 +181,39 @@
         </div>
     </section>
 
-    {{-- Materi Populer: materi yang paling banyak dibuka pengguna (PageController::popularMaterials) --}}
-    <section class="section" dusk="popular-materials">
+    {{-- Video Pembelajaran Berdasarkan Rating Rekomendasi (PBI-32 / PageController::recommendedMaterials) --}}
+    <section class="section" dusk="recommended-materials">
         <div class="container">
             <div class="d-flex flex-column flex-sm-row align-items-sm-end justify-content-between gap-3 mb-4">
                 <div>
                     <span class="landing-eyebrow">E-Learning</span>
-                    <h2 class="section-title mb-1">Materi Populer</h2>
-                    <p class="panel-muted mb-0">Materi yang paling banyak dipilih pengguna AbisLulus.</p>
+                    <h2 class="section-title mb-1">Materi Paling Direkomendasikan</h2>
+                    <p class="panel-muted mb-0">Video pembelajaran teratas berdasarkan rating rekomendasi dari pengguna AbisLulus.</p>
                 </div>
                 <a href="{{ route('materials.index') }}" class="btn btn-outline-primary btn-panel align-self-start align-self-sm-end" dusk="see-all-materials">
                     <span>Jelajahi E-Learning</span>
                 </a>
             </div>
 
-            @if ($popularMaterials->isEmpty())
-                <div class="card landing-empty p-5 text-center panel-muted" dusk="popular-empty">
-                    <span class="icon-box bg-primary-subtle text-primary mx-auto mb-3" aria-hidden="true"><i class="bi bi-fire"></i></span>
-                    <p class="fw-medium text-body mb-1">Belum ada materi populer.</p>
-                    <p class="small mb-0">Materi yang paling banyak dipelajari pengguna akan tampil di sini.</p>
+            @if ($recommendedMaterials->isEmpty())
+                <div class="card landing-empty p-5 text-center panel-muted" dusk="recommended-empty">
+                    <span class="icon-box bg-primary-subtle text-primary mx-auto mb-3" aria-hidden="true"><i class="bi bi-hand-thumbs-up"></i></span>
+                    <p class="fw-medium text-body mb-1">Belum ada materi yang direkomendasikan.</p>
+                    <p class="small mb-0">Video pembelajaran yang mendapatkan rating rekomendasi pengguna akan tampil di sini.</p>
                 </div>
             @else
                 <div class="row g-4">
-                    @foreach ($popularMaterials as $material)
+                    @foreach ($recommendedMaterials as $material)
                         <div class="col-12 col-md-6 col-lg-4">
-                            <article class="card learn-card h-100 d-flex flex-column overflow-hidden" dusk="popular-material-card">
+                            <article class="card learn-card h-100 d-flex flex-column overflow-hidden" dusk="recommended-material-card">
                                 <a href="{{ route('materials.show', $material) }}" class="learn-thumb text-decoration-none" tabindex="-1" aria-hidden="true">
                                     @if ($material->thumbnailSrc())
                                         <img src="{{ $material->thumbnailSrc() }}" alt="" loading="lazy">
                                     @else
                                         <span class="learn-thumb-icon"><i class="bi bi-play-circle-fill"></i></span>
                                     @endif
-                                    <span class="learn-thumb-tag landing-rank {{ $loop->iteration <= 3 ? 'landing-rank-top' : '' }}" dusk="popular-rank">
-                                        <i class="bi bi-fire me-1"></i>#{{ $loop->iteration }}
+                                    <span class="learn-thumb-tag landing-rank {{ $loop->iteration <= 3 ? 'landing-rank-top' : '' }}" dusk="recommended-rank">
+                                        <i class="bi bi-award-fill me-1"></i>#{{ $loop->iteration }}
                                     </span>
                                 </a>
 
@@ -225,15 +226,12 @@
                                     </h3>
 
                                     <div class="d-flex align-items-center justify-content-between gap-2 small text-secondary mt-auto mb-3">
-                                        <span dusk="popular-learners">
-                                            <i class="bi bi-people-fill me-1" aria-hidden="true"></i>{{ $material->learners_count }} pengguna belajar
+                                        <span dusk="recommended-top-count">
+                                            <i class="bi bi-hand-thumbs-up-fill text-success me-1" aria-hidden="true"></i>{{ $material->top_recommendations_count }} {{ mb_strtolower($topRecommendationLabel) }}
                                         </span>
                                         <span class="flex-shrink-0">
-                                            @if ($material->average_rating !== null)
-                                                <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i><strong class="text-body">{{ number_format($material->average_rating, 1) }}</strong>
-                                            @else
-                                                <i class="bi bi-star text-secondary me-1" aria-hidden="true"></i>Belum ada ulasan
-                                            @endif
+                                            <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i><strong class="text-body">{{ number_format((float) $material->average_rating, 1) }}</strong>
+                                            <span>({{ $material->reviews_count }})</span>
                                         </span>
                                     </div>
 

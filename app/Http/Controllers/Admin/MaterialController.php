@@ -7,9 +7,10 @@ use App\Http\Requests\Admin\StoreMaterialRequest;
 use App\Http\Requests\Admin\UpdateMaterialRequest;
 use App\Models\Course;
 use App\Models\LearningMaterial;
+use App\Models\RatingQuestion;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -79,11 +80,36 @@ class MaterialController extends Controller
     {
         Gate::authorize('view', $material);
 
-        $material->load(['admin', 'quizzes', 'course'])
+        $ratingQuestion = RatingQuestion::activeConfig();
+        $topOption = $ratingQuestion->topRecommendationOption();
+        $topScore = $topOption?->score ?? 5;
+
+        $material->load([
+            'admin',
+            'quizzes',
+            'course',
+            'reviews' => fn ($query) => $query->with(['user', 'ratingOption'])->latest('id'),
+        ])
             ->loadAvg('reviews', 'rating')
             ->loadCount('reviews');
 
-        return view('admin.materials.show', compact('material'));
+        $topRecommendationsCount = $material->reviews->filter(function ($review) use ($topScore): bool {
+            if ($review->rating_option_id !== null) {
+                return (bool) ($review->ratingOption?->is_top_recommendation ?? false);
+            }
+
+            return (int) $review->rating >= $topScore;
+        })->count();
+
+        $maxRatingScale = max(5, (int) ($ratingQuestion->options->max('score') ?? 5));
+
+        return view('admin.materials.show', compact(
+            'material',
+            'ratingQuestion',
+            'topOption',
+            'topRecommendationsCount',
+            'maxRatingScale',
+        ));
     }
 
     public function edit(Request $request, LearningMaterial $material): View

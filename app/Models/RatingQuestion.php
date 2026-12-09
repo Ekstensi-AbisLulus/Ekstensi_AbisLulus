@@ -86,6 +86,42 @@ class RatingQuestion extends Model
     }
 
     /**
+     * Ambil opsi yang ditandai sebagai rekomendasi tertinggi ("Sangat Merekomendasikan").
+     */
+    public function topRecommendationOption(): ?RatingOption
+    {
+        $options = $this->relationLoaded('options') ? $this->options : $this->options()->get();
+
+        return $options->firstWhere('is_top_recommendation', true)
+            ?? $options->sortByDesc('score')->first();
+    }
+
+    /**
+     * Skor ambang rekomendasi tertinggi dari konfigurasi aktif (default 5).
+     * Dipakai sebagai fallback untuk data rating lama yang belum memiliki rating_option_id.
+     */
+    public static function topRecommendationScore(): int
+    {
+        $active = static::query()->where('is_active', true)->orderBy('id')->first();
+
+        if ($active === null) {
+            return 5;
+        }
+
+        $score = $active->options()
+            ->where('is_top_recommendation', true)
+            ->value('score');
+
+        if ($score !== null) {
+            return (int) $score;
+        }
+
+        $maxScore = $active->options()->max('score');
+
+        return $maxScore !== null ? (int) $maxScore : 5;
+    }
+
+    /**
      * Pastikan konfigurasi default master rating tersedia (idempoten).
      */
     public static function ensureDefault(): self

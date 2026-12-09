@@ -98,6 +98,44 @@ class LearningMaterial extends Model
     }
 
     /**
+     * Hitung jumlah rating "Sangat Merekomendasikan" (opsi is_top_recommendation = true,
+     * dengan fallback skor >= ambang tertinggi untuk data lama tanpa rating_option_id).
+     */
+    public function scopeWithTopRecommendationCount(Builder $query, ?int $fallbackTopScore = null): void
+    {
+        $topScore = $fallbackTopScore ?? RatingQuestion::topRecommendationScore();
+
+        $query->withCount([
+            'reviews as top_recommendations_count' => function (Builder $reviews) use ($topScore): void {
+                $reviews->where(function (Builder $condition) use ($topScore): void {
+                    $condition->whereHas('ratingOption', fn (Builder $option) => $option->withTrashed()->where('is_top_recommendation', true))
+                        ->orWhere(fn (Builder $legacy) => $legacy->whereNull('rating_option_id')->where('rating', '>=', $topScore));
+                });
+            },
+        ]);
+    }
+
+    /**
+     * Urutan materi berdasarkan rekomendasi pengguna (PBI-32):
+     * 1. Jumlah "Sangat Merekomendasikan" terbanyak
+     * 2. Rata-rata rating tertinggi
+     * 3. Jumlah total rating terbanyak
+     * 4. Terbaru (id desc)
+     */
+    public function scopeRecommendedOrder(Builder $query, ?int $fallbackTopScore = null): void
+    {
+        $query->visible()
+            ->has('reviews')
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
+            ->withTopRecommendationCount($fallbackTopScore)
+            ->orderByDesc('top_recommendations_count')
+            ->orderByDesc('reviews_avg_rating')
+            ->orderByDesc('reviews_count')
+            ->latest('id');
+    }
+
+    /**
      * Versi per-objek dari scopeVisible (relasi course otomatis null bila kursus terhapus).
      */
     public function isVisible(): bool

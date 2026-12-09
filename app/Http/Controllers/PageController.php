@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Article;
 use App\Models\HeroSection;
 use App\Models\LearningMaterial;
+use App\Models\RatingQuestion;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
@@ -26,33 +27,54 @@ class PageController extends Controller
                 ->get()
             : collect();
 
-        $popularMaterials = $this->popularMaterials();
+        [$recommendedMaterials, $topRecommendationLabel] = $this->recommendedMaterials();
 
-        return view('landing', compact('heroSections', 'latestArticles', 'popularMaterials'));
+        return view('landing', compact(
+            'heroSections',
+            'latestArticles',
+            'recommendedMaterials',
+            'topRecommendationLabel',
+        ));
     }
 
     /**
-     * Materi paling banyak dipilih pengguna = jumlah user unik yang membuka materi
-     * (baris material_progress, UNIQUE user+materi). Seri: rating lalu terbaru.
+     * Video pembelajaran di landing page berdasarkan rating rekomendasi pengguna (PBI-32):
+     * 1. Jumlah pengguna memilih opsi rekomendasi tertinggi ("Sangat Merekomendasikan") terbanyak
+     * 2. Rata-rata rating tertinggi
+     * 3. Jumlah rating terbanyak, lalu terbaru.
      *
-     * @return Collection<int, LearningMaterial>
+     * @return array{0: Collection<int, LearningMaterial>, 1: string}
      */
-    private function popularMaterials(int $limit = 6): Collection
+    private function recommendedMaterials(int $limit = 6): array
     {
-        if (! Schema::hasTable('material_progress')) {
-            return collect();
+        $topLabel = 'Sangat Merekomendasikan';
+        $topScore = 5;
+
+        if (! Schema::hasTable('learning_reviews')) {
+            return [collect(), $topLabel];
         }
 
-        return LearningMaterial::visible()
+        if (Schema::hasTable('rating_questions') && Schema::hasTable('rating_options')) {
+            $activeQuestion = RatingQuestion::query()
+                ->where('is_active', true)
+                ->with('options')
+                ->orderBy('id')
+                ->first();
+
+            $topOption = $activeQuestion?->topRecommendationOption();
+
+            if ($topOption !== null) {
+                $topScore = $topOption->score;
+                $topLabel = $topOption->label;
+            }
+        }
+
+        $materials = LearningMaterial::recommendedOrder($topScore)
             ->with('course')
-            ->withCount(['progress as learners_count', 'reviews'])
-            ->withAvg('reviews', 'rating')
-            ->has('progress')
-            ->orderByDesc('learners_count')
-            ->orderByDesc('reviews_avg_rating')
-            ->latest('id')
             ->take($limit)
             ->get();
+
+        return [$materials, $topLabel];
     }
 
     public function about(): View

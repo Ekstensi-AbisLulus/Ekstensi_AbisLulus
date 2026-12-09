@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreCourseRequest;
 use App\Http\Requests\Admin\UpdateCourseRequest;
 use App\Models\Course;
+use App\Models\RatingQuestion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,9 +67,34 @@ class CourseController extends Controller
     {
         Gate::authorize('view', $course);
 
-        $course->load(['admin', 'materials'])->loadCount('materials');
+        $ratingQuestion = RatingQuestion::activeConfig();
+        $topOption = $ratingQuestion->topRecommendationOption();
+        $topScore = $topOption?->score ?? 5;
 
-        return view('admin.courses.show', compact('course'));
+        $course->load([
+            'admin',
+            'materials' => fn ($query) => $query
+                ->with(['reviews' => fn ($reviews) => $reviews->with(['user', 'ratingOption'])->latest('id')])
+                ->withCount('reviews')
+                ->withAvg('reviews', 'rating')
+                ->withTopRecommendationCount($topScore),
+        ])->loadCount('materials');
+
+        $allReviews = $course->materials->flatMap(fn ($material) => $material->reviews);
+        $totalRatings = $allReviews->count();
+        $totalTopRecommendations = (int) $course->materials->sum('top_recommendations_count');
+        $courseAverageRating = $totalRatings > 0 ? round((float) $allReviews->avg('rating'), 1) : null;
+        $maxRatingScale = max(5, (int) ($ratingQuestion->options->max('score') ?? 5));
+
+        return view('admin.courses.show', compact(
+            'course',
+            'ratingQuestion',
+            'topOption',
+            'totalRatings',
+            'totalTopRecommendations',
+            'courseAverageRating',
+            'maxRatingScale',
+        ));
     }
 
     public function edit(Course $course): View
