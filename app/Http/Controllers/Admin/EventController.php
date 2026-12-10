@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\StoreEventRequest;
 use App\Models\CareerEvent;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class EventController extends Controller
@@ -17,14 +19,36 @@ class EventController extends Controller
 
     public function create(): View
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-18–21
-        return $this->panelPlaceholder('Manajemen Kegiatan · Tambah', 'PBI-18–21');
+        Gate::authorize('create', CareerEvent::class);
+
+        return view('admin.events.create');
     }
 
-    public function store(): RedirectResponse
+    public function store(StoreEventRequest $request): RedirectResponse
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-18–21
-        return $this->notAvailable('PBI-18–21');
+        $thumbnailUrl = $request->hasFile('thumbnail')
+            ? $request->file('thumbnail')->store('events', 'public')
+            : $request->validated('thumbnail_url');
+
+        // admin_id selalu dari pengguna login, tidak pernah dari input form.
+        CareerEvent::create([
+            'admin_id' => $request->user()->id,
+            'title' => $request->validated('title'),
+            'description' => $request->validated('description'),
+            'category' => $request->validated('category'),
+            'thumbnail_url' => $thumbnailUrl,
+            'start_at' => $request->validated('start_at'),
+            'end_at' => $request->validated('end_at'),
+            'registration_closes_at' => $request->validated('registration_closes_at'),
+            'platform' => $request->validated('platform'),
+            'meeting_url' => $request->validated('meeting_url'),
+            'capacity' => $request->validated('capacity'),
+            'status' => $request->validated('status'),
+        ]);
+
+        return redirect()
+            ->route('admin.events.index')
+            ->with('success', 'Kegiatan berhasil ditambahkan.');
     }
 
     public function show(CareerEvent $event): View

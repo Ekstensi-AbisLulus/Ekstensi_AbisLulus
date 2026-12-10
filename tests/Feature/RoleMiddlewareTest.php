@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CareerEvent;
 use App\Models\LearningMaterial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,9 +90,12 @@ class RoleMiddlewareTest extends TestCase
 
     public function test_placeholder_action_redirects_back_with_message(): void
     {
+        // Hapus kegiatan masih placeholder (PBI-21); store sudah diimplementasikan di PBI-18.
+        $event = CareerEvent::factory()->create();
+
         $this->actingAs(User::factory()->admin()->create())
             ->from('/admin/events')
-            ->post('/admin/events')
+            ->delete('/admin/events/'.$event->id)
             ->assertRedirect('/admin/events')
             ->assertSessionHas('error');
     }
