@@ -74,6 +74,14 @@ class CareerEvent extends Model
         return $this->hasMany(EventRegistration::class, 'event_id');
     }
 
+    /**
+     * Pendaftaran yang memakai kursi (semua kecuali yang dibatalkan).
+     */
+    public function activeRegistrations(): HasMany
+    {
+        return $this->registrations()->where('status', '!=', RegistrationStatus::Cancelled);
+    }
+
     public function participants(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'event_registrations', 'event_id', 'user_id')

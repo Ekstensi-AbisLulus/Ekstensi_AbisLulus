@@ -7,12 +7,17 @@ use App\Enums\EventStatus;
 use App\Enums\RegistrationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreEventRequest;
+use App\Http\Requests\Admin\UpdateEventRequest;
 use App\Models\CareerEvent;
 use App\Models\EventRegistration;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 use Illuminate\View\View;
 
 class EventController extends Controller
@@ -95,14 +100,79 @@ class EventController extends Controller
 
     public function edit(CareerEvent $event): View
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-18–21
-        return $this->panelPlaceholder('Manajemen Kegiatan · Ubah', 'PBI-18–21');
+        Gate::authorize('update', $event);
+
+        $activeCount = $event->activeRegistrations()->count();
+
+        return view('admin.events.edit', compact('event', 'activeCount'));
     }
 
-    public function update(CareerEvent $event): RedirectResponse
+    public function update(UpdateEventRequest $request, CareerEvent $event): RedirectResponse
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-18–21
-        return $this->notAvailable('PBI-18–21');
+        $newThumbnailPath = $request->hasFile('thumbnail')
+            ? $request->file('thumbnail')->store('events', 'public')
+            : null;
+
+        $thumbnailUrl = $event->thumbnail_url;
+        if ($newThumbnailPath !== null) {
+            $thumbnailUrl = $newThumbnailPath;
+        } elseif ($request->filled('thumbnail_url') && $request->validated('thumbnail_url') !== $event->thumbnail_url) {
+            $thumbnailUrl = $request->validated('thumbnail_url');
+        }
+
+        $status = EventStatus::from($request->validated('status'));
+        $capacity = $request->validated('capacity');
+
+        try {
+            DB::transaction(function () use ($request, $event, $status, $capacity, $thumbnailUrl): void {
+                // Kunci baris kegiatan agar pendaftaran yang masuk bersamaan menunggu,
+                // lalu hitung ulang pendaftar aktif sebelum menyimpan.
+                $locked = CareerEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
+                $active = $locked->activeRegistrations()->count();
+
+                $errors = [];
+                if ($capacity !== null && (int) $capacity < $active) {
+                    $errors['capacity'] = UpdateEventRequest::capacityMessage($active);
+                }
+                if ($status === EventStatus::Draft && $locked->status !== EventStatus::Draft && $active > 0) {
+                    $errors['status'] = UpdateEventRequest::draftMessage($active);
+                }
+                if ($errors !== []) {
+                    throw ValidationException::withMessages($errors);
+                }
+
+                // admin_id tidak ikut diperbarui.
+                $locked->update([
+                    'title' => $request->validated('title'),
+                    'description' => $request->validated('description'),
+                    'category' => $request->validated('category'),
+                    'thumbnail_url' => $thumbnailUrl,
+                    'start_at' => $request->validated('start_at'),
+                    'end_at' => $request->validated('end_at'),
+                    'registration_closes_at' => $request->validated('registration_closes_at'),
+                    'platform' => $request->validated('platform'),
+                    'meeting_url' => $request->validated('meeting_url'),
+                    'capacity' => $capacity,
+                    'status' => $status,
+                ]);
+            });
+        } catch (Throwable $exception) {
+            // Update gagal: buang file baru, sampul lama tetap dipakai.
+            if ($newThumbnailPath !== null) {
+                Storage::disk('public')->delete($newThumbnailPath);
+            }
+
+            throw $exception;
+        }
+
+        // Hapus file sampul lama hanya setelah perubahan tersimpan. $event masih memegang path lama.
+        if ($thumbnailUrl !== $event->thumbnail_url) {
+            $event->deleteStoredThumbnail();
+        }
+
+        return redirect()
+            ->route('admin.events.show', $event)
+            ->with('success', 'Kegiatan berhasil diperbarui.');
     }
 
     public function destroy(CareerEvent $event): RedirectResponse

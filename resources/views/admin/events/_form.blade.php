@@ -9,7 +9,10 @@
     $selectedCategory = old('category', $event?->category?->value);
     $selectedPlatform = old('platform', $event?->platform?->value);
     $selectedStatus = old('status', $event?->status?->value ?? \App\Enums\EventStatus::Draft->value);
-    $statusOptions = [\App\Enums\EventStatus::Draft, \App\Enums\EventStatus::Published];
+    // Kegiatan baru hanya Draf/Dipublikasikan; saat mengubah, semua status tersedia.
+    $statusOptions = $event
+        ? \App\Enums\EventStatus::cases()
+        : [\App\Enums\EventStatus::Draft, \App\Enums\EventStatus::Published];
 @endphp
 
 <div class="mb-3">
