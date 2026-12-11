@@ -131,6 +131,18 @@
                                                 <i class="bi bi-pencil" aria-hidden="true"></i>
                                             </a>
                                         @endcan
+                                        @can('delete', $event)
+                                            <button
+                                                type="button"
+                                                class="btn-icon btn-icon-delete" dusk="event-delete-{{ $event->id }}"
+                                                title="Hapus Kegiatan"
+                                                aria-label="Hapus {{ $event->title }}"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#deleteEventModal-{{ $event->id }}"
+                                            >
+                                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                            </button>
+                                        @endcan
                                     </div>
                                 </td>
                             </tr>
@@ -138,6 +150,12 @@
                     </tbody>
                 </table>
             </div>
+
+            @foreach ($events as $event)
+                @can('delete', $event)
+                    @include('admin.events._delete-modal', ['event' => $event, 'modalId' => 'deleteEventModal-'.$event->id])
+                @endcan
+            @endforeach
 
             @if ($events->hasPages())
                 <div class="p-3 border-top">

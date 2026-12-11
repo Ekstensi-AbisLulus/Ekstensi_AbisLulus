@@ -177,8 +177,32 @@ class EventController extends Controller
 
     public function destroy(CareerEvent $event): RedirectResponse
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-18–21
-        return $this->notAvailable('PBI-18–21');
+        Gate::authorize('delete', $event);
+
+        // Kunci baris kegiatan agar pendaftaran yang masuk bersamaan tidak lolos dari pengecekan.
+        $blockedBy = DB::transaction(function () use ($event): ?int {
+            $locked = CareerEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
+            $active = $locked->activeRegistrations()->count();
+
+            if (! $locked->isDeletable($active)) {
+                return $active;
+            }
+
+            // Soft delete: pendaftaran dan file sampul tetap ada untuk riwayat peserta.
+            $locked->delete();
+
+            return null;
+        });
+
+        if ($blockedBy !== null) {
+            return redirect()
+                ->back()
+                ->with('error', "Kegiatan masih memiliki {$blockedBy} pendaftar. Ubah statusnya menjadi Dibatalkan terlebih dahulu.");
+        }
+
+        return redirect()
+            ->route('admin.events.index')
+            ->with('success', 'Kegiatan berhasil dihapus.');
     }
 
     public function participants(Request $request, CareerEvent $event): View

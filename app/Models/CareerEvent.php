@@ -108,6 +108,17 @@ class CareerEvent extends Model
     }
 
     /**
+     * Boleh dihapus bila draf/dibatalkan/selesai, sudah berakhir, atau tanpa pendaftar aktif.
+     * Selain itu admin harus membatalkan kegiatan dulu agar peserta tahu (PBI-21).
+     */
+    public function isDeletable(int $activeCount): bool
+    {
+        return in_array($this->status, [EventStatus::Draft, EventStatus::Cancelled, EventStatus::Completed], true)
+            || ($this->end_at?->isPast() ?? false)
+            || $activeCount === 0;
+    }
+
+    /**
      * Sisa kuota; null = tanpa batas. Hanya pendaftaran yang dibatalkan yang tidak dihitung
      * (peserta berstatus "absent" tetap memakai kursi karena tidak membatalkan).
      */

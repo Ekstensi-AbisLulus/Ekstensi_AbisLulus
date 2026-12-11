@@ -90,13 +90,14 @@ class RoleMiddlewareTest extends TestCase
 
     public function test_placeholder_action_redirects_back_with_message(): void
     {
-        // Hapus kegiatan masih placeholder (PBI-21); store sudah diimplementasikan di PBI-18.
+        // Pendaftaran kegiatan sisi pengguna masih placeholder (belum ada PBI);
+        // CRUD kegiatan admin sudah lengkap di PBI-18–21.
         $event = CareerEvent::factory()->create();
 
-        $this->actingAs(User::factory()->admin()->create())
-            ->from('/admin/events')
-            ->delete('/admin/events/'.$event->id)
-            ->assertRedirect('/admin/events')
+        $this->actingAs(User::factory()->create())
+            ->from('/kegiatan/'.$event->id)
+            ->post('/kegiatan/'.$event->id.'/daftar')
+            ->assertRedirect('/kegiatan/'.$event->id)
             ->assertSessionHas('error');
     }
 

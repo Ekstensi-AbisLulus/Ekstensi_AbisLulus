@@ -24,6 +24,11 @@
                     <i class="bi bi-pencil me-1" aria-hidden="true"></i>Ubah Kegiatan
                 </a>
             @endcan
+            @can('delete', $event)
+                <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deleteEventModal" dusk="event-delete-button">
+                    <i class="bi bi-trash me-1" aria-hidden="true"></i>Hapus Kegiatan
+                </button>
+            @endcan
             <a href="{{ route('admin.events.participants', $event) }}" class="btn btn-outline-primary" dusk="event-participants-button">
                 <i class="bi bi-people me-1" aria-hidden="true"></i>Lihat Peserta
             </a>
@@ -95,4 +100,8 @@
             </div>
         </div>
     </div>
+
+    @can('delete', $event)
+        @include('admin.events._delete-modal', ['event' => $event, 'modalId' => 'deleteEventModal'])
+    @endcan
 @endsection
