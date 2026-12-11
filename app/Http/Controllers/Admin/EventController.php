@@ -2,19 +2,47 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\EventCategory;
+use App\Enums\EventStatus;
+use App\Enums\RegistrationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreEventRequest;
 use App\Models\CareerEvent;
+use App\Models\EventRegistration;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class EventController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-18–21
-        return $this->panelPlaceholder('Manajemen Kegiatan', 'PBI-18–21');
+        Gate::authorize('viewAny', CareerEvent::class);
+
+        $user = $request->user();
+        $search = trim((string) $request->input('search'));
+        // Nilai filter yang tidak dikenal diabaikan (sama seperti pencarian kosong).
+        $category = EventCategory::tryFrom((string) $request->input('category'));
+        $status = EventStatus::tryFrom((string) $request->input('status'));
+
+        $events = CareerEvent::query()
+            ->when($user->isSuperAdmin(), fn (Builder $query) => $query->with('admin'))
+            ->withCount(['registrations as active_registrations_count' => fn (Builder $query) => $query
+                ->where('status', '!=', RegistrationStatus::Cancelled)])
+            ->when(! $user->isSuperAdmin(), fn (Builder $query) => $query->where('admin_id', $user->id))
+            ->when($search !== '', fn (Builder $query) => $query->where('title', 'like', '%'.$search.'%'))
+            ->when($category, fn (Builder $query) => $query->where('category', $category))
+            ->when($status, fn (Builder $query) => $query->where('status', $status))
+            ->latest('start_at')
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        $isFiltered = $search !== '' || $category !== null || $status !== null;
+
+        return view('admin.events.index', compact('events', 'search', 'category', 'status', 'isFiltered'));
     }
 
     public function create(): View
@@ -53,8 +81,16 @@ class EventController extends Controller
 
     public function show(CareerEvent $event): View
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-18–21
-        return $this->panelPlaceholder('Manajemen Kegiatan · Detail', 'PBI-18–21');
+        Gate::authorize('view', $event);
+
+        $event->load('admin')->loadCount(['registrations as active_registrations_count' => fn (Builder $query) => $query
+            ->where('status', '!=', RegistrationStatus::Cancelled)]);
+
+        $remainingSeats = $event->capacity === null
+            ? null
+            : max(0, $event->capacity - $event->active_registrations_count);
+
+        return view('admin.events.show', compact('event', 'remainingSeats'));
     }
 
     public function edit(CareerEvent $event): View
@@ -75,9 +111,31 @@ class EventController extends Controller
         return $this->notAvailable('PBI-18–21');
     }
 
-    public function participants(CareerEvent $event): View
+    public function participants(Request $request, CareerEvent $event): View
     {
-        // TODO: placeholder — ganti saat mengerjakan PBI-19
-        return $this->panelPlaceholder('Peserta Kegiatan', 'PBI-19');
+        // Data peserta hanya untuk pemilik kegiatan atau super admin.
+        Gate::authorize('view', $event);
+
+        $search = trim((string) $request->input('search'));
+        $status = RegistrationStatus::tryFrom((string) $request->input('status'));
+
+        $registrations = $event->registrations()
+            ->with('user')
+            ->when($search !== '', fn (Builder $query) => $query
+                ->whereHas('user', fn (Builder $query) => $query->where('name', 'like', '%'.$search.'%')))
+            ->when($status, fn (Builder $query) => $query->where('status', $status))
+            ->latest('registered_at')
+            ->latest('id')
+            ->paginate(10)
+            ->withQueryString();
+
+        // attendanceStatus() membaca relasi event; isi manual agar tidak query per baris.
+        $registrations->each(fn (EventRegistration $registration) => $registration->setRelation('event', $event));
+
+        $activeCount = $event->registrations()->where('status', '!=', RegistrationStatus::Cancelled)->count();
+        $remainingSeats = $event->capacity === null ? null : max(0, $event->capacity - $activeCount);
+        $isFiltered = $search !== '' || $status !== null;
+
+        return view('admin.events.participants', compact('event', 'registrations', 'search', 'status', 'activeCount', 'remainingSeats', 'isFiltered'));
     }
 }

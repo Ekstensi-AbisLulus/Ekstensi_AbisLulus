@@ -91,6 +91,15 @@ class CareerEvent extends Model
     }
 
     /**
+     * Kegiatan published yang waktu selesainya sudah lewat. Hanya untuk tampilan;
+     * status di database tidak diubah.
+     */
+    public function hasEnded(): bool
+    {
+        return $this->status === EventStatus::Published && ($this->end_at?->isPast() ?? false);
+    }
+
+    /**
      * Sisa kuota; null = tanpa batas. Hanya pendaftaran yang dibatalkan yang tidak dihitung
      * (peserta berstatus "absent" tetap memakai kursi karena tidak membatalkan).
      */
