@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SuperAdmin\StoreAdminRequest;
+use App\Http\Requests\SuperAdmin\UpdateAdminRequest;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -14,6 +15,8 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class AdminController extends Controller
@@ -102,17 +105,42 @@ class AdminController extends Controller
     public function edit(User $admin): View
     {
         $this->ensureIsAdmin($admin);
+        Gate::authorize('update', $admin);
 
-        // TODO: placeholder, ganti saat mengerjakan PBI-28
-        return $this->panelPlaceholder('Manajemen Akun Admin · Ubah', 'PBI-28');
+        return view('super-admin.admins.edit', [
+            'admin' => $admin,
+            'statuses' => UserStatus::options(),
+        ]);
     }
 
-    public function update(User $admin): RedirectResponse
+    public function update(UpdateAdminRequest $request, User $admin): RedirectResponse
     {
         $this->ensureIsAdmin($admin);
+        Gate::authorize('update', $admin);
 
-        // TODO: placeholder, ganti saat mengerjakan PBI-28
-        return $this->notAvailable('PBI-28');
+        $newPassword = $request->validated('password');
+        $passwordChanged = filled($newPassword);
+
+        $admin->fill([
+            'name' => $request->validated('name'),
+            'email' => $request->validated('email'),
+            'status' => UserStatus::from($request->validated('status')),
+        ]);
+
+        if ($passwordChanged) {
+            $admin->password = $newPassword;
+            $admin->setRememberToken(Str::random(60));
+        }
+
+        $admin->save();
+
+        if ($passwordChanged) {
+            $this->invalidateDatabaseSessions($admin);
+        }
+
+        return redirect()
+            ->route('super-admin.admins.index')
+            ->with('success', 'Akun admin berhasil diperbarui.');
     }
 
     public function destroy(User $admin): RedirectResponse
@@ -206,6 +234,29 @@ class AdminController extends Controller
             ->sortByDesc(fn (array $item): array => [$item['created_at']?->getTimestamp() ?? 0, $item['id']])
             ->take(5)
             ->values();
+    }
+
+    /**
+     * Hapus sesi database milik admin ketika password direset agar sesi lama tidak dapat dipakai.
+     * Aman pada driver non-database (mis. array saat testing).
+     */
+    private function invalidateDatabaseSessions(User $admin): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        $table = (string) config('session.table', 'sessions');
+        $connection = config('session.connection');
+
+        if (! Schema::connection($connection)->hasTable($table)) {
+            return;
+        }
+
+        DB::connection($connection)
+            ->table($table)
+            ->where('user_id', $admin->id)
+            ->delete();
     }
 
     /**
