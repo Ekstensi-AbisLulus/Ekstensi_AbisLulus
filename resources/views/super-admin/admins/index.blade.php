@@ -155,6 +155,17 @@
                                         >
                                             <i class="bi bi-pencil" aria-hidden="true"></i>
                                         </a>
+                                        <button
+                                            type="button"
+                                            class="btn-icon btn-icon-delete"
+                                            dusk="delete-{{ $admin->id }}"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#deleteAdminModal-{{ $admin->id }}"
+                                            aria-label="Hapus {{ $admin->name }}"
+                                            title="Hapus"
+                                        >
+                                            <i class="bi bi-trash" aria-hidden="true"></i>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -170,4 +181,8 @@
             @endif
         @endif
     </div>
+
+    @foreach ($admins as $admin)
+        @include('super-admin.admins._delete-modal', ['admin' => $admin])
+    @endforeach
 @endsection

@@ -16,6 +16,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -35,7 +36,16 @@ class AdminController extends Controller
         $admins = User::query()
             ->where('role', UserRole::Admin)
             ->with('profile')
-            ->withCount(['courses', 'materials', 'quizzes', 'events'])
+            ->withCount([
+                'courses',
+                'materials',
+                'quizzes',
+                'events',
+                'courses as courses_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+                'materials as materials_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+                'quizzes as quizzes_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+                'events as events_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+            ])
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $pattern = '%'.$this->escapeLike($search).'%';
 
@@ -92,7 +102,16 @@ class AdminController extends Controller
         $this->ensureIsAdmin($admin);
         Gate::authorize('view', $admin);
 
-        $admin->load('profile')->loadCount(['courses', 'materials', 'quizzes', 'events']);
+        $admin->load('profile')->loadCount([
+            'courses',
+            'materials',
+            'quizzes',
+            'events',
+            'courses as courses_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+            'materials as materials_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+            'quizzes as quizzes_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+            'events as events_with_trashed_count' => fn (Builder $q) => $q->withTrashed(),
+        ]);
 
         $recentContents = $this->recentContentsFor($admin);
 
@@ -143,12 +162,34 @@ class AdminController extends Controller
             ->with('success', 'Akun admin berhasil diperbarui.');
     }
 
-    public function destroy(User $admin): RedirectResponse
+    public function destroy(Request $request, User $admin): RedirectResponse
     {
         $this->ensureIsAdmin($admin);
+        Gate::authorize('delete', $admin);
 
-        // TODO: placeholder, ganti saat mengerjakan PBI-29
-        return $this->notAvailable('PBI-29');
+        $admin->loadMissing('profile');
+        $avatarPath = $admin->profile?->avatar_path;
+        $movedCount = 0;
+
+        DB::transaction(function () use ($admin, $request, &$movedCount): void {
+            $superAdminId = $request->user()->id;
+
+            $movedCount = $admin->courses()->withTrashed()->update(['admin_id' => $superAdminId])
+                + $admin->materials()->withTrashed()->update(['admin_id' => $superAdminId])
+                + $admin->quizzes()->withTrashed()->update(['created_by' => $superAdminId])
+                + $admin->events()->withTrashed()->update(['admin_id' => $superAdminId]);
+
+            $this->invalidateDatabaseSessions($admin);
+            $this->deletePasswordResetTokens($admin);
+
+            $admin->delete();
+        });
+
+        $this->deleteStoredAvatar($avatarPath);
+
+        return redirect()
+            ->route('super-admin.admins.index')
+            ->with('success', "Akun admin berhasil dihapus. {$movedCount} konten dipindahkan ke akunmu.");
     }
 
     /**
@@ -257,6 +298,37 @@ class AdminController extends Controller
             ->table($table)
             ->where('user_id', $admin->id)
             ->delete();
+    }
+
+    /**
+     * Hapus token reset password milik admin saat akunnya dihapus.
+     */
+    private function deletePasswordResetTokens(User $admin): void
+    {
+        $table = (string) config('auth.passwords.users.table', 'password_reset_tokens');
+
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        DB::table($table)
+            ->where('email', $admin->email)
+            ->delete();
+    }
+
+    /**
+     * Hapus file foto profil dari storage lokal setelah transaksi penghapusan berhasil.
+     */
+    private function deleteStoredAvatar(?string $avatarPath): void
+    {
+        if (blank($avatarPath)
+            || str_starts_with($avatarPath, 'http://')
+            || str_starts_with($avatarPath, 'https://')
+            || str_starts_with($avatarPath, '/')) {
+            return;
+        }
+
+        Storage::disk('public')->delete($avatarPath);
     }
 
     /**

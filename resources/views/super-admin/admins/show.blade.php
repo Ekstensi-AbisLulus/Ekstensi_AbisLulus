@@ -39,6 +39,16 @@
                 <i class="bi bi-pencil" aria-hidden="true"></i>
                 <span>Ubah Akun</span>
             </a>
+            <button
+                type="button"
+                class="btn btn-outline-danger btn-panel"
+                dusk="delete-button"
+                data-bs-toggle="modal"
+                data-bs-target="#deleteAdminModal-{{ $admin->id }}"
+            >
+                <i class="bi bi-trash" aria-hidden="true"></i>
+                <span>Hapus Akun</span>
+            </button>
             <a href="{{ route('super-admin.admins.index') }}" class="btn btn-outline-secondary btn-panel" dusk="back-button">
                 <i class="bi bi-arrow-left" aria-hidden="true"></i>
                 <span>Kembali ke Daftar</span>
@@ -178,4 +188,6 @@
             </div>
         @endif
     </div>
+
+    @include('super-admin.admins._delete-modal', ['admin' => $admin])
 @endsection

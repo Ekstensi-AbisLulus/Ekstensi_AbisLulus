@@ -70,7 +70,7 @@ class AdminViewTest extends TestCase
             ->assertDontSee('secret-token-11')
             ->assertSee('dusk="view-'.$newestAdmin->id.'"', false)
             ->assertSee('dusk="edit-'.$newestAdmin->id.'"', false)
-            ->assertDontSee('dusk="delete-'.$newestAdmin->id.'"', false);
+            ->assertSee('dusk="delete-'.$newestAdmin->id.'"', false);
 
         $this->actingAs($superAdmin)
             ->get(route('super-admin.admins.index', ['page' => 2]))
