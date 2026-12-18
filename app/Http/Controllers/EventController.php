@@ -63,7 +63,14 @@ class EventController extends Controller
 
         $event->load('admin.profile')->loadCount('activeRegistrations');
 
-        $state = $event->registrationState($request->user());
+        $user = $request->user();
+        $state = $event->registrationState($user);
+
+        // Pendaftaran aktif pengguna (role user) untuk badge, tombol Batalkan, dan Gabung Sesi.
+        $registration = $user?->isUser()
+            ? $event->registrations()->where('user_id', $user->id)->where('status', RegistrationStatus::Registered)->first()
+            : null;
+        $joinBlockReason = $registration ? $event->joinBlockReason($registration) : null;
 
         $otherEvents = CareerEvent::published()
             ->upcoming()
@@ -75,7 +82,7 @@ class EventController extends Controller
             ->take(3)
             ->get();
 
-        return view('events.show', compact('event', 'state', 'otherEvents'));
+        return view('events.show', compact('event', 'state', 'otherEvents', 'registration', 'joinBlockReason'));
     }
 
     /**

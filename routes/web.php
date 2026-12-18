@@ -84,6 +84,7 @@ Route::middleware(['auth', 'role:user'])->group(function () {
 
     Route::post('/kegiatan/{event}/daftar', [EventRegistrationController::class, 'store'])->name('events.register');
     Route::delete('/kegiatan/{event}/daftar', [EventRegistrationController::class, 'destroy'])->name('events.unregister');
+    Route::get('/kegiatan/{event}/gabung', [EventRegistrationController::class, 'join'])->name('events.join');
 
     Route::post('/testimoni', [TestimonialController::class, 'store'])->name('testimonials.store');
     Route::put('/testimoni', [TestimonialController::class, 'update'])->name('testimonials.update');

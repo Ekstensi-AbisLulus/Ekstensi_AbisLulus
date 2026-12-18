@@ -55,6 +55,24 @@ enum RegistrationState: string
     }
 
     /**
+     * Pesan flash saat aksi daftar ditolak.
+     */
+    public function rejectionMessage(): string
+    {
+        return match ($this) {
+            self::Guest => 'Masuk terlebih dahulu untuk mendaftar.',
+            self::NotAllowed => 'Pendaftaran hanya untuk pengguna.',
+            self::CanRegister => '',
+            self::Registered => 'Kamu sudah terdaftar di kegiatan ini.',
+            self::Full => 'Kuota kegiatan sudah penuh.',
+            self::Closed => 'Pendaftaran kegiatan ini sudah ditutup.',
+            self::Started => 'Kegiatan sudah dimulai, pendaftaran ditutup.',
+            self::Ended => 'Kegiatan sudah berakhir.',
+            self::Cancelled => 'Kegiatan ini dibatalkan oleh penyelenggara.',
+        };
+    }
+
+    /**
      * Tombol nonaktif (pendaftaran tidak mungkin dilakukan).
      */
     public function isBlocked(): bool

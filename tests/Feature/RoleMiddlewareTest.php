@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\CareerEvent;
 use App\Models\LearningMaterial;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -90,14 +89,11 @@ class RoleMiddlewareTest extends TestCase
 
     public function test_placeholder_action_redirects_back_with_message(): void
     {
-        // Pendaftaran kegiatan sisi pengguna masih placeholder (belum ada PBI);
-        // CRUD kegiatan admin sudah lengkap di PBI-18–21.
-        $event = CareerEvent::factory()->create();
-
+        // Kirim testimoni masih placeholder; pendaftaran kegiatan sudah diimplementasikan.
         $this->actingAs(User::factory()->create())
-            ->from('/kegiatan/'.$event->id)
-            ->post('/kegiatan/'.$event->id.'/daftar')
-            ->assertRedirect('/kegiatan/'.$event->id)
+            ->from('/profil')
+            ->post('/testimoni')
+            ->assertRedirect('/profil')
             ->assertSessionHas('error');
     }
 

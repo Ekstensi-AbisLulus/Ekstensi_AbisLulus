@@ -103,55 +103,102 @@
                     <div class="card p-4 position-sticky" style="top: 6rem;" dusk="event-action-box">
                         <h2 class="h6 fw-bold mb-3">Pendaftaran</h2>
 
-                        @switch($state)
-                            @case(RegistrationState::Guest)
-                                <a href="{{ route('login') }}" class="btn btn-primary w-100" dusk="event-login-button">
-                                    <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>{{ $state->label() }}
-                                </a>
-                                @break
-
-                            @case(RegistrationState::NotAllowed)
-                                <div class="alert alert-info small mb-0" dusk="event-not-allowed">
-                                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $state->label() }}.
-                                </div>
-                                @break
-
-                            @case(RegistrationState::CanRegister)
-                                <form method="POST" action="{{ route('events.register', $event) }}">
-                                    @csrf
-                                    <button type="submit" class="btn btn-primary w-100" dusk="event-register-button">
-                                        <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>{{ $state->label() }}
+                        @if ($registration)
+                            {{-- Peserta terdaftar: badge + Batalkan (sebelum mulai) + Gabung Sesi --}}
+                            <div class="d-flex align-items-center justify-content-between gap-2" dusk="event-registered">
+                                <span class="badge text-bg-success fs-6 px-3 py-2" dusk="event-registered-badge">
+                                    <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Terdaftar
+                                </span>
+                                @if ($event->start_at->isFuture())
+                                    <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#cancelRegistrationModal" dusk="event-unregister-button">
+                                        <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Batalkan
                                     </button>
-                                </form>
-                                @break
+                                @endif
+                            </div>
 
-                            @case(RegistrationState::Registered)
-                                <div class="d-flex align-items-center justify-content-between gap-2" dusk="event-registered">
-                                    <span class="badge text-bg-success fs-6 px-3 py-2" dusk="event-registered-badge">
-                                        <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{{ $state->label() }}
-                                    </span>
-                                    <form method="POST" action="{{ route('events.unregister', $event) }}">
+                            @if ($joinBlockReason === null)
+                                <a href="{{ route('events.join', $event) }}" target="_blank" rel="noopener noreferrer" class="btn btn-success w-100 mt-3" dusk="event-join-button">
+                                    <i class="bi bi-camera-video-fill me-1" aria-hidden="true"></i>Gabung Sesi
+                                </a>
+                                <p class="small text-secondary mt-2 mb-0">Sesi sudah dibuka. Link meeting akan terbuka di tab baru.</p>
+                            @else
+                                <button type="button" class="btn btn-outline-success w-100 mt-3" disabled dusk="event-join-button">
+                                    <i class="bi bi-camera-video me-1" aria-hidden="true"></i>Gabung Sesi
+                                </button>
+                                <p class="small text-secondary mt-2 mb-0" dusk="event-join-reason">
+                                    @if ($event->status === App\Enums\EventStatus::Published && $event->joinOpensAt()->isFuture())
+                                        Link dibuka {{ $event->joinOpensAt()->locale('id')->translatedFormat('d F Y, H:i') }} WIB
+                                        ({{ App\Models\CareerEvent::JOIN_OPENS_MINUTES_BEFORE }} menit sebelum kegiatan dimulai).
+                                    @else
+                                        {{ $joinBlockReason }}
+                                    @endif
+                                </p>
+                            @endif
+                        @else
+                            @switch($state)
+                                @case(RegistrationState::Guest)
+                                    <a href="{{ route('login') }}" class="btn btn-primary w-100" dusk="event-login-button">
+                                        <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>{{ $state->label() }}
+                                    </a>
+                                    @break
+
+                                @case(RegistrationState::NotAllowed)
+                                    <div class="alert alert-info small mb-0" dusk="event-not-allowed">
+                                        <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ $state->label() }}.
+                                    </div>
+                                    @break
+
+                                @case(RegistrationState::CanRegister)
+                                    <form method="POST" action="{{ route('events.register', $event) }}">
                                         @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-danger" dusk="event-unregister-button">
-                                            <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Batalkan
+                                        <button type="submit" class="btn btn-primary w-100" dusk="event-register-button">
+                                            <i class="bi bi-calendar-plus me-1" aria-hidden="true"></i>{{ $state->label() }}
                                         </button>
                                     </form>
-                                </div>
-                                @break
+                                    @break
 
-                            @default
-                                <button type="button" class="btn btn-secondary w-100" disabled dusk="event-blocked-button">{{ $state->label() }}</button>
-                        @endswitch
+                                @default
+                                    <button type="button" class="btn btn-secondary w-100" disabled dusk="event-blocked-button">{{ $state->label() }}</button>
+                            @endswitch
 
-                        @if ($state->reason() && $state !== RegistrationState::NotAllowed)
-                            <p class="small text-secondary mt-2 mb-0" dusk="event-state-reason">{{ $state->reason() }}</p>
+                            @if ($state->reason() && $state !== RegistrationState::NotAllowed)
+                                <p class="small text-secondary mt-2 mb-0" dusk="event-state-reason">{{ $state->reason() }}</p>
+                            @endif
                         @endif
                     </div>
                 </div>
             </div>
         </div>
     </section>
+
+    @if ($registration && $event->start_at->isFuture())
+        <div class="modal fade" id="cancelRegistrationModal" dusk="cancel-registration-modal" tabindex="-1" aria-labelledby="cancelRegistrationModal-label" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3 class="modal-title h6 fw-bold mb-0" id="cancelRegistrationModal-label">
+                            <i class="bi bi-exclamation-triangle-fill text-danger me-2" aria-hidden="true"></i>Batalkan Pendaftaran
+                        </h3>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-2">Batalkan pendaftaranmu di kegiatan <strong>'{{ $event->title }}'</strong>?</p>
+                        <p class="small text-secondary mb-0">Kursimu akan dilepas untuk peserta lain. Kamu masih bisa mendaftar lagi selama pendaftaran dibuka dan kuota tersedia.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" dusk="cancel-registration-dismiss">Tidak</button>
+                        <form method="POST" action="{{ route('events.unregister', $event) }}">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-danger" dusk="cancel-registration-confirm">
+                                <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Ya, Batalkan
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
     @if ($otherEvents->isNotEmpty())
         <section class="section pt-0" dusk="other-events">

@@ -15,11 +15,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 class CareerEvent extends Model
 {
     use HasFactory, SoftDeletes;
+
+    /**
+     * Link meeting bisa dibuka peserta mulai N menit sebelum kegiatan dimulai.
+     */
+    public const JOIN_OPENS_MINUTES_BEFORE = 15;
 
     protected $fillable = [
         'admin_id',
@@ -186,6 +192,41 @@ class CareerEvent extends Model
         }
 
         return RegistrationState::CanRegister;
+    }
+
+    public function joinOpensAt(): Carbon
+    {
+        return $this->start_at->copy()->subMinutes(self::JOIN_OPENS_MINUTES_BEFORE);
+    }
+
+    /**
+     * Alasan peserta belum/tidak bisa membuka link meeting; null = boleh gabung.
+     * Dipakai route events.join dan tombol "Gabung Sesi".
+     */
+    public function joinBlockReason(?EventRegistration $registration): ?string
+    {
+        if ($registration === null || $registration->status !== RegistrationStatus::Registered) {
+            return 'Kamu belum terdaftar di kegiatan ini.';
+        }
+
+        if ($this->status === EventStatus::Cancelled) {
+            return 'Kegiatan ini dibatalkan oleh penyelenggara.';
+        }
+
+        if ($this->status === EventStatus::Completed || $this->end_at->isPast()) {
+            return 'Kegiatan sudah berakhir.';
+        }
+
+        if ($this->status !== EventStatus::Published) {
+            return 'Kegiatan ini belum dapat diikuti.';
+        }
+
+        if ($this->joinOpensAt()->isFuture()) {
+            return 'Link dapat dibuka '.self::JOIN_OPENS_MINUTES_BEFORE.' menit sebelum kegiatan dimulai (pukul '
+                .$this->joinOpensAt()->format('H:i').' WIB).';
+        }
+
+        return null;
     }
 
     /**
