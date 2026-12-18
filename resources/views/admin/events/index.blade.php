@@ -104,7 +104,7 @@
                                     <a href="{{ route('admin.events.show', $event) }}" class="text-decoration-none text-body">{{ $event->title }}</a>
                                 </td>
                                 <td>{{ $event->category?->label() ?? '-' }}</td>
-                                <td class="small text-nowrap">@include('admin.events._schedule', ['event' => $event])</td>
+                                <td class="small text-nowrap">@include('partials.event-schedule', ['event' => $event])</td>
                                 <td>
                                     <span class="badge {{ $event->status->badgeClass() }}">{{ $event->status->label() }}</span>
                                     @if ($event->hasEnded())

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EventCategory;
 use App\Enums\EventPlatform;
 use App\Enums\EventStatus;
+use App\Enums\RegistrationState;
 use App\Enums\RegistrationStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -14,11 +15,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
 class CareerEvent extends Model
 {
     use HasFactory, SoftDeletes;
+
+    /**
+     * Link meeting bisa dibuka peserta mulai N menit sebelum kegiatan dimulai.
+     */
+    public const JOIN_OPENS_MINUTES_BEFORE = 15;
 
     protected $fillable = [
         'admin_id',
@@ -45,6 +52,8 @@ class CareerEvent extends Model
     protected $hidden = [
         'checkin_code',
         'checkout_code',
+        // Link meeting tidak boleh ikut ter-serialisasi ke halaman pengguna (PRD §7 F6).
+        'meeting_url',
     ];
 
     protected function casts(): array
@@ -116,6 +125,108 @@ class CareerEvent extends Model
         return in_array($this->status, [EventStatus::Draft, EventStatus::Cancelled, EventStatus::Completed], true)
             || ($this->end_at?->isPast() ?? false)
             || $activeCount === 0;
+    }
+
+    /**
+     * Sudah dimulai tetapi belum selesai.
+     */
+    public function isOngoing(): bool
+    {
+        return $this->start_at?->isPast() && $this->end_at?->isFuture();
+    }
+
+    public function startsToday(): bool
+    {
+        return (bool) $this->start_at?->isFuture() && $this->start_at->isToday();
+    }
+
+    public function startsTomorrow(): bool
+    {
+        return (bool) $this->start_at?->isTomorrow();
+    }
+
+    /**
+     * Jumlah pendaftar aktif; memakai hasil withCount('activeRegistrations') bila sudah dimuat.
+     */
+    public function activeRegistrationCount(): int
+    {
+        return $this->active_registrations_count ?? $this->activeRegistrations()->count();
+    }
+
+    /**
+     * Kondisi tombol pendaftaran untuk pengunjung ini. Satu sumber aturan untuk halaman
+     * detail dan aksi daftar/batal. Urutan: kondisi kegiatan dulu, lalu peran, lalu kuota.
+     */
+    public function registrationState(?User $user): RegistrationState
+    {
+        if ($this->status === EventStatus::Cancelled) {
+            return RegistrationState::Cancelled;
+        }
+
+        if ($this->status === EventStatus::Completed || ($this->end_at?->isPast() ?? false)) {
+            return RegistrationState::Ended;
+        }
+
+        if ($this->start_at?->isPast()) {
+            return RegistrationState::Started;
+        }
+
+        if ($user === null) {
+            return RegistrationState::Guest;
+        }
+
+        if (! $user->isUser()) {
+            return RegistrationState::NotAllowed;
+        }
+
+        if ($this->activeRegistrations()->where('user_id', $user->id)->exists()) {
+            return RegistrationState::Registered;
+        }
+
+        if ($this->status !== EventStatus::Published || ($this->registration_closes_at?->isPast() ?? false)) {
+            return RegistrationState::Closed;
+        }
+
+        if ($this->capacity !== null && $this->activeRegistrationCount() >= $this->capacity) {
+            return RegistrationState::Full;
+        }
+
+        return RegistrationState::CanRegister;
+    }
+
+    public function joinOpensAt(): Carbon
+    {
+        return $this->start_at->copy()->subMinutes(self::JOIN_OPENS_MINUTES_BEFORE);
+    }
+
+    /**
+     * Alasan peserta belum/tidak bisa membuka link meeting; null = boleh gabung.
+     * Dipakai route events.join dan tombol "Gabung Sesi".
+     */
+    public function joinBlockReason(?EventRegistration $registration): ?string
+    {
+        if ($registration === null || $registration->status !== RegistrationStatus::Registered) {
+            return 'Kamu belum terdaftar di kegiatan ini.';
+        }
+
+        if ($this->status === EventStatus::Cancelled) {
+            return 'Kegiatan ini dibatalkan oleh penyelenggara.';
+        }
+
+        if ($this->status === EventStatus::Completed || $this->end_at->isPast()) {
+            return 'Kegiatan sudah berakhir.';
+        }
+
+        if ($this->status !== EventStatus::Published) {
+            return 'Kegiatan ini belum dapat diikuti.';
+        }
+
+        if ($this->joinOpensAt()->isFuture()) {
+            return 'Link dapat dibuka '.self::JOIN_OPENS_MINUTES_BEFORE.' menit sebelum kegiatan dimulai (pukul '
+                .$this->joinOpensAt()->format('H:i').' WIB).';
+        }
+
+        return null;
     }
 
     /**
