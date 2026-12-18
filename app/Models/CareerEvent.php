@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class CareerEvent extends Model
 {
@@ -73,6 +74,14 @@ class CareerEvent extends Model
         return $this->hasMany(EventRegistration::class, 'event_id');
     }
 
+    /**
+     * Pendaftaran yang memakai kursi (semua kecuali yang dibatalkan).
+     */
+    public function activeRegistrations(): HasMany
+    {
+        return $this->registrations()->where('status', '!=', RegistrationStatus::Cancelled);
+    }
+
     public function participants(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'event_registrations', 'event_id', 'user_id')
@@ -87,6 +96,26 @@ class CareerEvent extends Model
     public function scopeUpcoming(Builder $query): void
     {
         $query->where('start_at', '>', now());
+    }
+
+    /**
+     * Kegiatan published yang waktu selesainya sudah lewat. Hanya untuk tampilan;
+     * status di database tidak diubah.
+     */
+    public function hasEnded(): bool
+    {
+        return $this->status === EventStatus::Published && ($this->end_at?->isPast() ?? false);
+    }
+
+    /**
+     * Boleh dihapus bila draf/dibatalkan/selesai, sudah berakhir, atau tanpa pendaftar aktif.
+     * Selain itu admin harus membatalkan kegiatan dulu agar peserta tahu (PBI-21).
+     */
+    public function isDeletable(int $activeCount): bool
+    {
+        return in_array($this->status, [EventStatus::Draft, EventStatus::Cancelled, EventStatus::Completed], true)
+            || ($this->end_at?->isPast() ?? false)
+            || $activeCount === 0;
     }
 
     /**
@@ -106,5 +135,42 @@ class CareerEvent extends Model
 
             return max(0, $this->capacity - $taken);
         });
+    }
+
+    /**
+     * URL tampilan sampul untuk path storage lokal maupun URL eksternal.
+     */
+    public function thumbnailSrc(): ?string
+    {
+        if (blank($this->thumbnail_url)) {
+            return null;
+        }
+
+        if (static::isExternalPath($this->thumbnail_url)) {
+            return $this->thumbnail_url;
+        }
+
+        return Storage::disk('public')->url($this->thumbnail_url);
+    }
+
+    /**
+     * Hapus file sampul dari storage lokal bila bukan URL eksternal.
+     */
+    public function deleteStoredThumbnail(): void
+    {
+        if (blank($this->thumbnail_url) || static::isExternalPath($this->thumbnail_url)) {
+            return;
+        }
+
+        if (Storage::disk('public')->exists($this->thumbnail_url)) {
+            Storage::disk('public')->delete($this->thumbnail_url);
+        }
+    }
+
+    private static function isExternalPath(string $path): bool
+    {
+        return str_starts_with($path, 'http://')
+            || str_starts_with($path, 'https://')
+            || str_starts_with($path, '/');
     }
 }
