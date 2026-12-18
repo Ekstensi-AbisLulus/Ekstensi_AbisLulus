@@ -8,7 +8,7 @@
         <div>
             <h2 class="h5 fw-bold mb-1">Peserta: {{ $event->title }}</h2>
             <p class="text-secondary small mb-0" dusk="participants-summary">
-                @include('admin.events._schedule', ['event' => $event])
+                @include('partials.event-schedule', ['event' => $event])
                 · {{ $activeCount }} pendaftar aktif
                 · Sisa kursi: {{ $remainingSeats === null ? 'tanpa batas' : $remainingSeats }}
             </p>

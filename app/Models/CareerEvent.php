@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EventCategory;
 use App\Enums\EventPlatform;
 use App\Enums\EventStatus;
+use App\Enums\RegistrationState;
 use App\Enums\RegistrationStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -45,6 +46,8 @@ class CareerEvent extends Model
     protected $hidden = [
         'checkin_code',
         'checkout_code',
+        // Link meeting tidak boleh ikut ter-serialisasi ke halaman pengguna (PRD §7 F6).
+        'meeting_url',
     ];
 
     protected function casts(): array
@@ -116,6 +119,73 @@ class CareerEvent extends Model
         return in_array($this->status, [EventStatus::Draft, EventStatus::Cancelled, EventStatus::Completed], true)
             || ($this->end_at?->isPast() ?? false)
             || $activeCount === 0;
+    }
+
+    /**
+     * Sudah dimulai tetapi belum selesai.
+     */
+    public function isOngoing(): bool
+    {
+        return $this->start_at?->isPast() && $this->end_at?->isFuture();
+    }
+
+    public function startsToday(): bool
+    {
+        return (bool) $this->start_at?->isFuture() && $this->start_at->isToday();
+    }
+
+    public function startsTomorrow(): bool
+    {
+        return (bool) $this->start_at?->isTomorrow();
+    }
+
+    /**
+     * Jumlah pendaftar aktif; memakai hasil withCount('activeRegistrations') bila sudah dimuat.
+     */
+    public function activeRegistrationCount(): int
+    {
+        return $this->active_registrations_count ?? $this->activeRegistrations()->count();
+    }
+
+    /**
+     * Kondisi tombol pendaftaran untuk pengunjung ini. Satu sumber aturan untuk halaman
+     * detail dan aksi daftar/batal. Urutan: kondisi kegiatan dulu, lalu peran, lalu kuota.
+     */
+    public function registrationState(?User $user): RegistrationState
+    {
+        if ($this->status === EventStatus::Cancelled) {
+            return RegistrationState::Cancelled;
+        }
+
+        if ($this->status === EventStatus::Completed || ($this->end_at?->isPast() ?? false)) {
+            return RegistrationState::Ended;
+        }
+
+        if ($this->start_at?->isPast()) {
+            return RegistrationState::Started;
+        }
+
+        if ($user === null) {
+            return RegistrationState::Guest;
+        }
+
+        if (! $user->isUser()) {
+            return RegistrationState::NotAllowed;
+        }
+
+        if ($this->activeRegistrations()->where('user_id', $user->id)->exists()) {
+            return RegistrationState::Registered;
+        }
+
+        if ($this->status !== EventStatus::Published || ($this->registration_closes_at?->isPast() ?? false)) {
+            return RegistrationState::Closed;
+        }
+
+        if ($this->capacity !== null && $this->activeRegistrationCount() >= $this->capacity) {
+            return RegistrationState::Full;
+        }
+
+        return RegistrationState::CanRegister;
     }
 
     /**
