@@ -26,6 +26,7 @@
             ['label' => 'Hero Section', 'icon' => 'image', 'route' => 'super-admin.hero-sections.index', 'active' => 'super-admin.hero-sections.*'],
             ['label' => 'Artikel', 'icon' => 'newspaper', 'route' => 'super-admin.articles.index', 'active' => 'super-admin.articles.*'],
             ['label' => 'Testimoni', 'icon' => 'chat-quote', 'route' => 'super-admin.testimonials.index', 'active' => 'super-admin.testimonials.*'],
+            ['label' => 'Master Rating', 'icon' => 'star-half', 'route' => 'super-admin.rating-config.edit', 'active' => 'super-admin.rating-config.*'],
         ];
 
         $roleLabel = $user?->role?->label() ?? 'Admin';

@@ -98,6 +98,44 @@ class LearningMaterial extends Model
     }
 
     /**
+     * Hitung jumlah rating "Sangat Merekomendasikan" (opsi is_top_recommendation = true,
+     * dengan fallback skor >= ambang tertinggi untuk data lama tanpa rating_option_id).
+     */
+    public function scopeWithTopRecommendationCount(Builder $query, ?int $fallbackTopScore = null): void
+    {
+        $topScore = $fallbackTopScore ?? RatingQuestion::topRecommendationScore();
+
+        $query->withCount([
+            'reviews as top_recommendations_count' => function (Builder $reviews) use ($topScore): void {
+                $reviews->where(function (Builder $condition) use ($topScore): void {
+                    $condition->whereHas('ratingOption', fn (Builder $option) => $option->withTrashed()->where('is_top_recommendation', true))
+                        ->orWhere(fn (Builder $legacy) => $legacy->whereNull('rating_option_id')->where('rating', '>=', $topScore));
+                });
+            },
+        ]);
+    }
+
+    /**
+     * Urutan materi berdasarkan rekomendasi pengguna (PBI-32):
+     * 1. Jumlah "Sangat Merekomendasikan" terbanyak
+     * 2. Rata-rata rating tertinggi
+     * 3. Jumlah total rating terbanyak
+     * 4. Terbaru (id desc)
+     */
+    public function scopeRecommendedOrder(Builder $query, ?int $fallbackTopScore = null): void
+    {
+        $query->visible()
+            ->has('reviews')
+            ->withCount('reviews')
+            ->withAvg('reviews', 'rating')
+            ->withTopRecommendationCount($fallbackTopScore)
+            ->orderByDesc('top_recommendations_count')
+            ->orderByDesc('reviews_avg_rating')
+            ->orderByDesc('reviews_count')
+            ->latest('id');
+    }
+
+    /**
      * Versi per-objek dari scopeVisible (relasi course otomatis null bila kursus terhapus).
      */
     public function isVisible(): bool
@@ -236,6 +274,22 @@ class LearningMaterial extends Model
     }
 
     /**
+     * Ekstrak ID video YouTube (11 karakter) dari video_url, null bila bukan URL YouTube.
+     */
+    public function youtubeVideoId(): ?string
+    {
+        if (blank($this->video_url)) {
+            return null;
+        }
+
+        if (preg_match('~(?:youtube(?:-nocookie)?\.com/(?:watch\?.*v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})~i', trim($this->video_url), $matches)) {
+            return $matches[1];
+        }
+
+        return null;
+    }
+
+    /**
      * Konversi video_url (YouTube / Google Drive) menjadi URL embed (PRD §6.1).
      */
     public function videoEmbedUrl(): ?string
@@ -246,9 +300,8 @@ class LearningMaterial extends Model
 
         $url = trim($this->video_url);
 
-        // YouTube: youtube.com/watch?v=ID, youtu.be/ID, youtube.com/shorts/ID, youtube.com/embed/ID
-        if (preg_match('~(?:youtube(?:-nocookie)?\.com/(?:watch\?.*v=|embed/|shorts/)|youtu\.be/)([A-Za-z0-9_-]{11})~i', $url, $matches)) {
-            return 'https://www.youtube.com/embed/'.$matches[1];
+        if ($youtubeId = $this->youtubeVideoId()) {
+            return 'https://www.youtube.com/embed/'.$youtubeId;
         }
 
         // Google Drive: drive.google.com/file/d/ID/view -> /preview

@@ -14,7 +14,9 @@ use App\Models\HeroSection;
 use App\Models\LearningMaterial;
 use App\Models\LearningReview;
 use App\Models\Quiz;
+use App\Models\RatingQuestion;
 use App\Models\Testimonial;
+use App\Models\TestimonialQuestion;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -366,6 +368,8 @@ class ContentSeeder extends Seeder
      */
     private function seedReviews(array $materials, array $users): void
     {
+        $optionsByScore = RatingQuestion::activeConfig()->options->keyBy('score');
+
         $samples = [
             [5, 'Materinya jelas dan langsung bisa dipraktikkan.'],
             [4, 'Bermanfaat, semoga ada materi lanjutan.'],
@@ -382,6 +386,7 @@ class ContentSeeder extends Seeder
                     'user_id' => $user->id,
                     'material_id' => $material->id,
                     'rating' => $rating,
+                    'rating_option_id' => $optionsByScore->get($rating)?->id,
                     'review_text' => $text,
                 ]);
             }
@@ -393,17 +398,20 @@ class ContentSeeder extends Seeder
      */
     private function seedTestimonials(array $users): void
     {
+        $question = TestimonialQuestion::activeConfig();
+
         $data = [
-            ['AbisLulus membantu saya menyiapkan CV dan akhirnya lolos wawancara pertama!', 5, true],
-            ['Webinarnya gratis tapi kualitasnya seperti kelas berbayar. Terima kasih!', 5, true],
-            ['Kuisnya bikin saya tahu bagian mana yang belum saya pahami.', 4, true],
+            ['AbisLulus membantu saya menyiapkan CV dan akhirnya lolos wawancara pertama!', true],
+            ['Webinarnya gratis tapi kualitasnya seperti kelas berbayar. Terima kasih!', true],
+            ['Kuisnya bikin saya tahu bagian mana yang belum saya pahami.', true],
         ];
 
-        foreach ($data as $i => [$content, $rating, $visible]) {
+        foreach ($data as $i => [$content, $visible]) {
             Testimonial::create([
                 'user_id' => $users[$i]->id,
+                'testimonial_question_id' => $question->id,
                 'content' => $content,
-                'rating' => $rating,
+                'rating' => null,
                 'is_visible' => $visible,
             ]);
         }
