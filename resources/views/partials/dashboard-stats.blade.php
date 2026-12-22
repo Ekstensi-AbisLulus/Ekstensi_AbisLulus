@@ -63,9 +63,9 @@
 <div class="row g-3 mb-4" dusk="platform-stats">
     @foreach ($cards as $card)
         <div class="col-12 col-sm-6 col-xl-3">
-            <div class="panel-card p-3 p-md-4 h-100 d-flex flex-column" dusk="stat-{{ $card['key'] }}">
-                <div class="d-flex align-items-start gap-3 {{ $detailed ? 'mb-3' : 'mb-0' }}">
-                    <span class="history-stat-icon bg-{{ $card['color'] }}-subtle text-{{ $card['color'] }}-emphasis" aria-hidden="true">
+            <div class="panel-card dash-stat dash-stat-{{ $card['color'] }} p-3 p-md-4 h-100 d-flex flex-column" dusk="stat-{{ $card['key'] }}">
+                <div class="d-flex align-items-center gap-3 {{ $detailed ? 'mb-3' : 'mb-0' }}">
+                    <span class="history-stat-icon dash-stat-icon bg-{{ $card['color'] }}-subtle text-{{ $card['color'] }}-emphasis" aria-hidden="true">
                         <i class="bi bi-{{ $card['icon'] }}"></i>
                     </span>
                     <div style="min-width: 0;">

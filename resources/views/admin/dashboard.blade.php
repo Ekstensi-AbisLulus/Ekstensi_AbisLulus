@@ -4,6 +4,39 @@
 @section('page-title', 'Dashboard Admin')
 
 @section('content')
+    @php
+        $admin = auth()->user();
+        $hour = (int) now()->format('H');
+        $greeting = $hour < 11 ? 'Selamat pagi' : ($hour < 15 ? 'Selamat siang' : ($hour < 19 ? 'Selamat sore' : 'Selamat malam'));
+        $quickActions = [
+            ['route' => route('admin.courses.create'), 'icon' => 'collection', 'label' => 'Buat Kursus'],
+            ['route' => route('admin.materials.create'), 'icon' => 'play-btn', 'label' => 'Tambah Materi'],
+            ['route' => route('admin.quizzes.create'), 'icon' => 'patch-question', 'label' => 'Buat Kuis'],
+            ['route' => route('admin.events.create'), 'icon' => 'calendar-plus', 'label' => 'Buat Kegiatan'],
+        ];
+    @endphp
+
+    <section class="dash-welcome mb-4" dusk="dashboard-welcome">
+        <div class="row align-items-center g-3">
+            <div class="col-12 col-lg-6">
+                <p class="dash-welcome-date mb-1">
+                    <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ now()->locale('id')->translatedFormat('l, d F Y') }}
+                </p>
+                <h2 class="h4 fw-bold text-white mb-1">{{ $greeting }}, {{ $admin?->name }} 👋</h2>
+                <p class="dash-welcome-text mb-0">Kelola kursus, materi, kuis, dan kegiatanmu dari satu tempat.</p>
+            </div>
+            <div class="col-12 col-lg-6">
+                <div class="d-flex flex-wrap justify-content-lg-end gap-2">
+                    @foreach ($quickActions as $action)
+                        <a href="{{ $action['route'] }}" class="btn dash-quick-action">
+                            <i class="bi bi-{{ $action['icon'] }} me-1" aria-hidden="true"></i>{{ $action['label'] }}
+                        </a>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </section>
+
     @if ($profileIncomplete)
         <div class="alert alert-warning d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 mb-4" role="status" dusk="incomplete-profile-alert">
             <div class="d-flex align-items-start gap-2">
@@ -53,7 +86,7 @@
             [
                 'key' => 'quizzes',
                 'icon' => 'patch-question',
-                'color' => 'secondary',
+                'color' => 'warning',
                 'label' => 'Kuis',
                 'value' => $ownStats['quizzes'],
                 'route' => route('admin.quizzes.index'),
@@ -82,9 +115,9 @@
         <div class="row g-3">
             @foreach ($ownCards as $card)
                 <div class="col-12 col-sm-6 col-xl-3">
-                    <div class="panel-card p-3 p-md-4 h-100 d-flex flex-column" dusk="own-stat-{{ $card['key'] }}">
-                        <div class="d-flex align-items-start gap-3 mb-3">
-                            <span class="history-stat-icon bg-{{ $card['color'] }}-subtle text-{{ $card['color'] }}-emphasis" aria-hidden="true">
+                    <div class="panel-card dash-stat dash-stat-{{ $card['color'] }} p-3 p-md-4 h-100 d-flex flex-column" dusk="own-stat-{{ $card['key'] }}">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <span class="history-stat-icon dash-stat-icon bg-{{ $card['color'] }}-subtle text-{{ $card['color'] }}-emphasis" aria-hidden="true">
                                 <i class="bi bi-{{ $card['icon'] }}"></i>
                             </span>
                             <div style="min-width: 0;">
@@ -126,36 +159,51 @@
     <section aria-labelledby="own-upcoming-events-heading">
         <div class="panel-card overflow-hidden" dusk="own-upcoming-events-card">
             <div class="p-3 p-md-4 border-bottom d-flex align-items-center justify-content-between gap-2">
-                <div>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="history-stat-icon dash-stat-icon bg-success-subtle text-success-emphasis d-none d-sm-inline-flex" aria-hidden="true"><i class="bi bi-calendar-week"></i></span>
+                    <div>
                     <h2 class="panel-section-title mb-1" id="own-upcoming-events-heading">Kegiatan Saya Mendatang</h2>
                     <p class="panel-muted small mb-0">Maksimal 5 kegiatan terdekat milikmu yang sudah dipublikasikan.</p>
+                    </div>
                 </div>
-                <a href="{{ route('admin.events.index') }}" class="btn btn-outline-secondary btn-sm btn-panel flex-shrink-0" dusk="own-upcoming-events-all-link">
-                    Lihat Semua
+                <a href="{{ route('admin.events.index') }}" class="btn btn-outline-primary btn-sm btn-panel flex-shrink-0" dusk="own-upcoming-events-all-link">
+                    Lihat Semua<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
                 </a>
             </div>
 
             @if ($upcomingOwnEvents->isEmpty())
-                <div class="p-4 text-center panel-muted small" dusk="own-upcoming-events-empty">
-                    Belum ada kegiatan mendatang yang kamu jadwalkan.
+                <div class="p-4 p-md-5 text-center panel-muted small" dusk="own-upcoming-events-empty">
+                    <span class="history-stat-icon dash-stat-icon bg-light text-secondary mx-auto mb-2" aria-hidden="true"><i class="bi bi-calendar-x"></i></span>
+                    <div>Belum ada kegiatan mendatang yang kamu jadwalkan.</div>
                 </div>
             @else
                 <div class="list-group list-group-flush" dusk="own-upcoming-events-list">
                     @foreach ($upcomingOwnEvents as $event)
-                        <div class="list-group-item px-3 px-md-4 py-3 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3" dusk="own-upcoming-event-row-{{ $event->id }}">
-                            <div style="min-width: 0;">
-                                <div class="fw-medium">{{ $event->title }}</div>
-                                <div class="small panel-muted">
-                                    {{ $event->start_at?->format('d M Y, H:i') ?? '-' }}
-                                    @if ($event->platform)
-                                        &middot; {{ $event->platform->label() }}
+                        <div class="list-group-item dash-event px-3 px-md-4 py-3 d-flex align-items-center gap-3" dusk="own-upcoming-event-row-{{ $event->id }}">
+                            <div class="dash-event-date {{ $event->startsToday() ? 'is-today' : '' }}" aria-hidden="true">
+                                <span class="dash-event-day">{{ $event->start_at?->format('d') }}</span>
+                                <span class="dash-event-month">{{ $event->start_at?->locale('id')->translatedFormat('M') }}</span>
+                            </div>
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span class="fw-semibold text-truncate">{{ $event->title }}</span>
+                                    @if ($event->startsToday())
+                                        <span class="badge rounded-pill bg-danger-subtle text-danger-emphasis border border-danger-subtle">Hari ini</span>
+                                    @elseif ($event->startsTomorrow())
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">Besok</span>
                                     @endif
-                                    &middot; <span dusk="own-upcoming-event-registrants-{{ $event->id }}">{{ $event->active_registrations_count }} pendaftar</span>
+                                </div>
+                                <div class="small panel-muted d-flex flex-wrap gap-3">
+                                    <span><i class="bi bi-clock me-1" aria-hidden="true"></i>{{ $event->start_at?->format('d M Y, H:i') ?? '-' }}</span>
+                                    @if ($event->platform)
+                                        <span><i class="bi bi-camera-video me-1" aria-hidden="true"></i>{{ $event->platform->label() }}</span>
+                                    @endif
+                                    <span><i class="bi bi-people me-1" aria-hidden="true"></i><span dusk="own-upcoming-event-registrants-{{ $event->id }}">{{ $event->active_registrations_count }} pendaftar</span></span>
                                 </div>
                             </div>
                             <a
                                 href="{{ route('admin.events.show', $event) }}"
-                                class="btn btn-outline-secondary btn-sm btn-panel flex-shrink-0 align-self-start align-self-sm-center"
+                                class="btn btn-outline-primary btn-sm btn-panel flex-shrink-0"
                                 dusk="own-upcoming-event-{{ $event->id }}"
                             >
                                 Detail

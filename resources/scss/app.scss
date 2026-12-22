@@ -516,6 +516,18 @@ $auth-accent: #F59E0B; // oranye ilustrasi
 
 .history-empty > .bi { font-size: 3rem; color: $gray-400; }
 
+// Ikon bulat berwarna untuk kartu statistik (riwayat pengguna, dashboard admin & super admin).
+.history-stat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+
 // --- Riwayat aktivitas pengguna (profil) ---
 // $success/$info gagal ambang kontras Bootstrap sehingga text-bg-* memberi teks hitam;
 // di halaman riwayat pengguna teksnya dipaksa putih agar seragam dengan badge lain.
@@ -537,17 +549,6 @@ $auth-accent: #F59E0B; // oranye ilustrasi
         border: 1px solid $gray-200;
         border-radius: $border-radius-lg;
         background-color: $white;
-    }
-
-    .history-stat-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 2.5rem;
-        height: 2.5rem;
-        border-radius: 50%;
-        font-size: 1.15rem;
-        flex-shrink: 0;
     }
 
     .history-table-wrap {
@@ -1426,4 +1427,108 @@ button.badge-status {
         border: 4px solid $white;
         box-shadow: $box-shadow-sm;
     }
+}
+
+// --- Dashboard Admin & Super Admin ---
+.dash-welcome {
+    position: relative;
+    overflow: hidden;
+    padding: 1.5rem 1.75rem;
+    border-radius: $border-radius-xl;
+    background: linear-gradient(135deg, $primary 0%, shade-color($primary, 30%) 100%);
+    box-shadow: $box-shadow-sm;
+
+    &::after {
+        content: '';
+        position: absolute;
+        right: -60px;
+        top: -80px;
+        width: 240px;
+        height: 240px;
+        border-radius: 50%;
+        background: rgba($white, .08);
+        pointer-events: none;
+    }
+
+    > .row { position: relative; z-index: 1; }
+}
+
+.dash-welcome-date { font-size: .85rem; color: rgba($white, .75); }
+.dash-welcome-text { color: rgba($white, .85); }
+
+.dash-quick-action {
+    color: $white;
+    font-weight: 500;
+    background-color: rgba($white, .14);
+    border: 1px solid rgba($white, .25);
+
+    &:hover,
+    &:focus-visible {
+        color: $primary;
+        background-color: $white;
+        border-color: $white;
+    }
+}
+
+.dash-stat {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid $gray-200;
+    transition: transform .2s ease, box-shadow .2s ease;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 4px;
+        background-color: var(--dash-accent, #{$primary});
+    }
+
+    &:hover {
+        transform: translateY(-3px);
+        box-shadow: $box-shadow;
+    }
+
+    .h3 { line-height: 1.1; }
+}
+
+@each $name in (primary, success, info, warning, danger, secondary) {
+    .dash-stat-#{$name} { --dash-accent: var(--bs-#{$name}); }
+}
+
+.dash-stat-icon {
+    width: 3rem;
+    height: 3rem;
+    border-radius: $border-radius-lg;
+    font-size: 1.35rem;
+}
+
+.dash-event {
+    transition: background-color .15s ease;
+
+    &:hover { background-color: $gray-100; }
+}
+
+.dash-event-date {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    flex-shrink: 0;
+    border-radius: $border-radius-lg;
+    background-color: tint-color($primary, 90%);
+    color: $primary;
+    line-height: 1;
+
+    .dash-event-day { font-size: 1.2rem; font-weight: 700; }
+    .dash-event-month { font-size: .7rem; font-weight: 600; text-transform: uppercase; margin-top: .15rem; }
+
+    &.is-today { background-color: $danger; color: $white; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dash-stat,
+    .dash-stat:hover { transition: none; transform: none; }
 }

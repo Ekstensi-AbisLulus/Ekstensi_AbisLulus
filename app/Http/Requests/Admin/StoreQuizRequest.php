@@ -21,6 +21,8 @@ class StoreQuizRequest extends FormRequest
 
     public const MAX_OPTIONS = 6;
 
+    public const INVALID_MATERIAL_MESSAGE = 'Materi tidak valid.';
+
     public function authorize(): bool
     {
         return $this->user()?->can('create', Quiz::class) ?? false;
@@ -65,7 +67,7 @@ class StoreQuizRequest extends FormRequest
 
                 // Jangan hanya mengandalkan dropdown: admin hanya boleh memakai materi miliknya.
                 if (! $this->user()?->can('update', $material)) {
-                    $fail('Materi tidak valid.');
+                    $fail(self::INVALID_MATERIAL_MESSAGE);
 
                     return;
                 }
@@ -89,8 +91,8 @@ class StoreQuizRequest extends FormRequest
     {
         return [
             'material_id.required' => 'Materi wajib dipilih.',
-            'material_id.integer' => 'Materi tidak valid.',
-            'material_id.exists' => 'Materi tidak valid.',
+            'material_id.integer' => self::INVALID_MATERIAL_MESSAGE,
+            'material_id.exists' => self::INVALID_MATERIAL_MESSAGE,
             'title.required' => 'Judul kuis wajib diisi.',
             'title.max' => 'Judul kuis maksimal 200 karakter.',
             'description.max' => 'Deskripsi kuis maksimal 1000 karakter.',
