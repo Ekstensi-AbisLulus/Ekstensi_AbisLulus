@@ -8,7 +8,7 @@
     "src": "node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2"
   },
   "resources/js/app.js": {
-    "file": "assets/app-7QkUOn3p.js",
+    "file": "assets/app-wImyn7kh.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -21,7 +21,7 @@
     ]
   },
   "resources/scss/app.scss": {
-    "file": "assets/app-DKQ6eLPq.css",
+    "file": "assets/app-BW84j_bh.css",
     "src": "resources/scss/app.scss",
     "isEntry": true,
     "name": "app",

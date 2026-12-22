@@ -70,9 +70,30 @@
                 </div>
             </div>
 
-            <div class="card p-3 p-md-4">
+            <div class="card p-3 p-md-4 mb-4">
                 <h3 class="h6 fw-bold mb-3">Deskripsi Materi</h3>
                 <div class="text-body" style="white-space: pre-line;" dusk="description">{{ $material->description }}</div>
+            </div>
+
+            <div class="card p-3 p-md-4" dusk="admin-material-ratings">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h3 class="h6 fw-bold mb-0">Rating Rekomendasi Pengguna</h3>
+                    @if ($material->reviews_count > 0)
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="badge text-bg-warning">
+                                <i class="bi bi-star-fill me-1" aria-hidden="true"></i>{{ number_format($material->average_rating, 1) }} / {{ number_format($maxRatingScale, 1) }}
+                            </span>
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+                                <i class="bi bi-hand-thumbs-up-fill me-1" aria-hidden="true"></i>{{ $topRecommendationsCount }} {{ $topOption?->label ?? 'Sangat Merekomendasikan' }}
+                            </span>
+                        </div>
+                    @endif
+                </div>
+
+                @include('admin.partials.material-rating-breakdown', [
+                    'material' => $material,
+                    'ratingQuestion' => $ratingQuestion,
+                ])
             </div>
         </div>
 
@@ -121,11 +142,14 @@
                     <dd class="col-7">
                         @if ($material->average_rating !== null)
                             <i class="bi bi-star-fill text-warning me-1" aria-hidden="true"></i>{{ number_format($material->average_rating, 1) }}
-                            <span class="text-secondary">({{ $material->reviews_count }} ulasan)</span>
+                            <span class="text-secondary">({{ $material->reviews_count }} rating)</span>
                         @else
-                            <span class="text-secondary">Belum ada ulasan</span>
+                            <span class="text-secondary">Belum ada rating</span>
                         @endif
                     </dd>
+
+                    <dt class="col-5 text-secondary">{{ $topOption?->label ?? 'Sangat Merekomendasikan' }}</dt>
+                    <dd class="col-7 fw-medium text-success">{{ $topRecommendationsCount }} pengguna</dd>
 
                     <dt class="col-5 text-secondary mb-0">Kuis Terkait</dt>
                     <dd class="col-7 mb-0">

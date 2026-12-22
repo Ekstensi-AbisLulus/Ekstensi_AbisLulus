@@ -11,6 +11,7 @@ use App\Http\Controllers\CourseController;
 use App\Http\Controllers\EventController;
 use App\Http\Controllers\EventRegistrationController;
 use App\Http\Controllers\MaterialController;
+use App\Http\Controllers\MaterialProgressController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProfileHistoryController;
@@ -79,14 +80,17 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::get('/kuis/{quiz}', [QuizController::class, 'show'])->name('quizzes.show');
     Route::post('/kuis/{quiz}/submit', [QuizController::class, 'submit'])->name('quizzes.submit');
 
+    Route::post('/e-learning/{material}/progres', [MaterialProgressController::class, 'update'])->name('materials.progress.update');
     Route::post('/e-learning/{material}/ulasan', [ReviewController::class, 'store'])->name('reviews.store');
     Route::put('/e-learning/{material}/ulasan', [ReviewController::class, 'update'])->name('reviews.update');
 
     Route::post('/kegiatan/{event}/daftar', [EventRegistrationController::class, 'store'])->name('events.register');
     Route::delete('/kegiatan/{event}/daftar', [EventRegistrationController::class, 'destroy'])->name('events.unregister');
+    Route::get('/kegiatan/{event}/gabung', [EventRegistrationController::class, 'join'])->name('events.join');
 
     Route::post('/testimoni', [TestimonialController::class, 'store'])->name('testimonials.store');
     Route::put('/testimoni', [TestimonialController::class, 'update'])->name('testimonials.update');
+    Route::post('/testimoni/tunda', [TestimonialController::class, 'dismiss'])->name('testimonials.dismiss');
 });
 
 /*
@@ -132,5 +136,9 @@ Route::middleware(['auth', 'role:super_admin'])
         Route::resource('articles', SuperAdmin\ArticleController::class);
 
         Route::get('/testimonials', [SuperAdmin\TestimonialController::class, 'index'])->name('testimonials.index');
+        Route::put('/testimonials/question', [SuperAdmin\TestimonialController::class, 'updateQuestion'])->name('testimonials.question.update');
         Route::patch('/testimonials/{testimonial}/toggle', [SuperAdmin\TestimonialController::class, 'toggle'])->name('testimonials.toggle');
+
+        Route::get('/master-rating', [SuperAdmin\RatingQuestionController::class, 'edit'])->name('rating-config.edit');
+        Route::put('/master-rating', [SuperAdmin\RatingQuestionController::class, 'update'])->name('rating-config.update');
     });

@@ -9,7 +9,7 @@
         $menu = [
             ['label' => 'Home', 'route' => 'home', 'active' => 'home'],
             ['label' => 'E-Learning', 'route' => 'materials.index', 'active' => 'materials.*'],
-            ['label' => 'Kegiatan', 'route' => 'events.index', 'active' => 'events.index'],
+            ['label' => 'Kegiatan', 'route' => 'events.index', 'active' => 'events.*'],
             ['label' => 'Artikel', 'route' => 'articles.index', 'active' => 'articles.*'],
             ['label' => 'Komunitas', 'route' => 'communities.index', 'active' => 'communities.*'],
             ['label' => 'Tentang Kami', 'route' => 'about', 'active' => 'about'],
@@ -120,6 +120,10 @@
             <p class="small mb-0 text-center">&copy; {{ date('Y') }} AbisLulus · Tim Ekstensi. Semua layanan gratis.</p>
         </div>
     </footer>
+
+    @if (! empty($testimonialPrompt))
+        @include('partials.testimonial-prompt-modal', ['testimonialPrompt' => $testimonialPrompt])
+    @endif
 
     @stack('scripts')
 </body>

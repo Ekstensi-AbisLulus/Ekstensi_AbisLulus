@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\EnsureMandatoryRatingCompleted;
 use App\Http\Requests\SubmitQuizRequest;
+use App\Models\LearningReview;
 use App\Models\Quiz;
 use App\Models\QuizAnswer;
 use App\Models\QuizAttempt;
+use App\Models\RatingQuestion;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,17 +82,44 @@ class QuizController extends Controller
             ->with('success', 'Jawaban berhasil dikirim.');
     }
 
-    public function result(QuizAttempt $attempt): View
+    public function result(Request $request, QuizAttempt $attempt): View
     {
         Gate::authorize('view', $attempt);
 
-        $attempt->load(['quiz.material', 'answers.question.options', 'answers.selectedOption']);
+        $attempt->load(['user', 'quiz.material.course', 'answers.question.options', 'answers.selectedOption']);
 
         $answers = $attempt->answers
             ->sortBy(fn (QuizAnswer $answer) => [$answer->question?->sort_order ?? PHP_INT_MAX, $answer->question_id])
             ->values();
 
-        return view('quizzes.result', compact('attempt', 'answers'));
+        $material = $attempt->quiz?->material;
+        $ratingQuestion = null;
+        $userReview = null;
+        $ratingEligibility = null;
+
+        if ($material && ! $material->trashed() && $material->isVisible()) {
+            $ratingQuestion = RatingQuestion::activeConfig();
+            $ratingEligibility = $attempt->user->ratingEligibility($material, $ratingQuestion);
+            $userReview = LearningReview::query()
+                ->where('user_id', $attempt->user_id)
+                ->where('material_id', $material->id)
+                ->first();
+
+            if ($ratingEligibility['eligible'] && $userReview === null) {
+                $request->session()->put(EnsureMandatoryRatingCompleted::SESSION_KEY, [
+                    'material_id' => $material->id,
+                    'attempt_id' => $attempt->id,
+                ]);
+            }
+        }
+
+        return view('quizzes.result', compact(
+            'attempt',
+            'answers',
+            'ratingQuestion',
+            'userReview',
+            'ratingEligibility',
+        ));
     }
 
     /**
