@@ -11,8 +11,14 @@ class Testimonial extends Model
 {
     use HasFactory;
 
+    /**
+     * Batas maksimum testimoni yang boleh ditampilkan Super Admin di Landing Page.
+     */
+    public const MAX_LANDING_VISIBLE = 10;
+
     protected $fillable = [
         'user_id',
+        'testimonial_question_id',
         'content',
         'rating',
         'is_visible',
@@ -21,6 +27,7 @@ class Testimonial extends Model
     protected function casts(): array
     {
         return [
+            'testimonial_question_id' => 'integer',
             'rating' => 'integer',
             'is_visible' => 'boolean',
         ];
@@ -29,6 +36,11 @@ class Testimonial extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function question(): BelongsTo
+    {
+        return $this->belongsTo(TestimonialQuestion::class, 'testimonial_question_id');
     }
 
     public function scopeVisible(Builder $query): void

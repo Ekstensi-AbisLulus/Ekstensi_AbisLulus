@@ -121,6 +121,10 @@
         </div>
     </footer>
 
+    @if (! empty($testimonialPrompt))
+        @include('partials.testimonial-prompt-modal', ['testimonialPrompt' => $testimonialPrompt])
+    @endif
+
     @stack('scripts')
 </body>
 </html>
