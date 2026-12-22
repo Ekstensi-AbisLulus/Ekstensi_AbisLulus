@@ -85,7 +85,11 @@
                                             <tr dusk="registration-row-{{ $registration->id }}">
                                                 <td>@include('admin.history.partials.thumb', ['url' => $event?->thumbnail_url, 'alt' => $event ? 'Sampul '.$event->title : ''])</td>
                                                 <td class="fw-medium" style="min-width: 200px">
-                                                    {{ $event?->title ?? 'Kegiatan tidak tersedia' }}
+                                                    @if ($event && ! $event->trashed() && $event->status !== \App\Enums\EventStatus::Draft)
+                                                        <a href="{{ route('events.show', $event) }}" class="text-decoration-none text-body" dusk="event-title-link">{{ $event->title }}</a>
+                                                    @else
+                                                        {{ $event?->title ?? 'Kegiatan tidak tersedia' }}
+                                                    @endif
                                                     @if ($event?->trashed())
                                                         @include('profile.history._deleted-badge')
                                                     @endif
@@ -108,7 +112,8 @@
                                                 <td><span class="badge {{ $attendance->badgeClass() }}" dusk="attendance-status">{{ $attendance->label() }}</span></td>
                                                 <td class="text-center">
                                                     @if ($canOpenMeeting)
-                                                        <a href="{{ $event->meeting_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary text-nowrap" dusk="meeting-link"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>Buka Link</a>
+                                                        {{-- Link meeting tidak pernah ditulis ke HTML; server memeriksa jendela waktu lalu mengalihkan. --}}
+                                                        <a href="{{ route('events.join', $event) }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary text-nowrap" dusk="meeting-link"><i class="bi bi-camera-video me-1" aria-hidden="true"></i>Gabung Sesi</a>
                                                     @else
                                                         <span class="text-secondary" dusk="no-meeting-link">—</span>
                                                     @endif

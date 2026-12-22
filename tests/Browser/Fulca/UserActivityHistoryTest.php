@@ -97,7 +97,7 @@ class UserActivityHistoryTest extends DuskTestCase
 
     /**
      * Case ID  : TC.UserProfile.016
-     * Test Case: Pengguna melihat daftar kegiatan Career Mentoring yang telah didaftarkan beserta link meeting.
+     * Test Case: Pengguna melihat daftar kegiatan Career Mentoring yang telah didaftarkan beserta tombol Gabung Sesi.
      */
     public function test_tc_user_profile_016_riwayat_kegiatan_dan_link_meeting(): void
     {
@@ -128,13 +128,14 @@ class UserActivityHistoryTest extends DuskTestCase
                 .'–'.$event->end_at->locale('id')->translatedFormat('H:i');
             $row = $this->rows($browser)[0];
 
-            $this->assertSame(['', 'Webinar Persiapan Karier', 'Hard Skill', $schedule, 'Terdaftar', 'Buka Link'], $row);
+            $this->assertSame(['', 'Webinar Persiapan Karier', 'Hard Skill', $schedule, 'Terdaftar', 'Gabung Sesi'], $row);
 
             $browser->assertAttributeContains("@registration-row-{$registration->id} .badge", 'class', 'text-bg-primary')
                 ->shot('Fulca/TC.UserProfile.016-step1');
 
-            // Langkah 2: tombol Buka Link membuka link meeting di tab baru.
-            $browser->assertAttribute("@registration-row-{$registration->id} @meeting-link", 'href', 'https://zoom.us/j/1234567890')
+            // Langkah 2: tombol Gabung Sesi membuka sesi lewat server di tab baru; link meeting tidak ada di HTML.
+            $browser->assertAttribute("@registration-row-{$registration->id} @meeting-link", 'href', route('events.join', $event))
+                ->assertSourceMissing('https://zoom.us/j/1234567890')
                 ->assertAttribute("@registration-row-{$registration->id} @meeting-link", 'target', '_blank')
                 ->assertAttributeContains("@registration-row-{$registration->id} @meeting-link", 'rel', 'noopener')
                 ->shot('Fulca/TC.UserProfile.016-step2');

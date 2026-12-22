@@ -89,10 +89,11 @@ class RoleMiddlewareTest extends TestCase
 
     public function test_placeholder_action_redirects_back_with_message(): void
     {
-        $this->actingAs(User::factory()->admin()->create())
-            ->from('/admin/events')
-            ->post('/admin/events')
-            ->assertRedirect('/admin/events')
+        // Kirim testimoni masih placeholder; pendaftaran kegiatan sudah diimplementasikan.
+        $this->actingAs(User::factory()->create())
+            ->from('/profil')
+            ->post('/testimoni')
+            ->assertRedirect('/profil')
             ->assertSessionHas('error');
     }
 

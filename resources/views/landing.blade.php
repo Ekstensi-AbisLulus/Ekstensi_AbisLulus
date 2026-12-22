@@ -248,18 +248,30 @@
         </div>
     </section>
 
-    {{-- Placeholder Kegiatan Mendatang --}}
-    <section class="section bg-white">
-        <div class="container">
-            <span class="landing-eyebrow">Career Mentoring</span>
-            <h2 class="section-title mb-4">Kegiatan Mendatang</h2>
-            <div class="card landing-empty p-5 text-center panel-muted">
-                <span class="icon-box bg-success-subtle text-success mx-auto mb-3" aria-hidden="true"><i class="bi bi-calendar-event"></i></span>
-                <p class="fw-medium text-body mb-1">Segera hadir.</p>
-                <p class="small mb-0">Jadwal webinar dan mentoring terdekat akan tampil di bagian ini.</p>
+    {{-- Kegiatan Mendatang: maks. 3 kegiatan published yang mulai dalam 14 hari (PageController::upcomingEvents) --}}
+    @if ($upcomingEvents->isNotEmpty())
+        <section class="section bg-white" dusk="upcoming-events">
+            <div class="container">
+                <div class="d-flex flex-column flex-sm-row align-items-sm-end justify-content-between gap-3 mb-4">
+                    <div>
+                        <span class="landing-eyebrow">Career Mentoring</span>
+                        <h2 class="section-title mb-1">Kegiatan Mendatang</h2>
+                        <p class="panel-muted mb-0">Webinar dan mentoring karier dalam dua minggu ke depan.</p>
+                    </div>
+                    <a href="{{ route('events.index') }}" class="btn btn-outline-primary btn-panel align-self-start align-self-sm-end" dusk="see-all-events">
+                        <span>Lihat Semua</span>
+                    </a>
+                </div>
+                <div class="row g-4">
+                    @foreach ($upcomingEvents as $event)
+                        <div class="col-12 col-md-6 col-lg-4">
+                            @include('events._card', ['event' => $event])
+                        </div>
+                    @endforeach
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
+    @endif
 
     {{-- Section Artikel Terbaru (PBI-23) --}}
     <section class="section" dusk="latest-articles">

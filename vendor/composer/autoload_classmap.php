@@ -107,6 +107,8 @@ return array(
     'App\\Policies\\RatingQuestionPolicy' => $baseDir . '/app/Policies/RatingQuestionPolicy.php',
     'App\\Policies\\TestimonialPolicy' => $baseDir . '/app/Policies/TestimonialPolicy.php',
     'App\\Policies\\TestimonialQuestionPolicy' => $baseDir . '/app/Policies/TestimonialQuestionPolicy.php',
+    'App\\Policies\\QuizAttemptPolicy' => $baseDir . '/app/Policies/QuizAttemptPolicy.php',
+    'App\\Policies\\QuizPolicy' => $baseDir . '/app/Policies/QuizPolicy.php',
     'App\\Policies\\UserProfilePolicy' => $baseDir . '/app/Policies/UserProfilePolicy.php',
     'App\\Providers\\AppServiceProvider' => $baseDir . '/app/Providers/AppServiceProvider.php',
     'App\\Rules\\PhoneNumber' => $baseDir . '/app/Rules/PhoneNumber.php',

@@ -648,6 +648,8 @@ class ComposerStaticInit53b5d56b3b7e3cbac1713e68c8850f6c
         'App\\Policies\\RatingQuestionPolicy' => __DIR__ . '/../..' . '/app/Policies/RatingQuestionPolicy.php',
         'App\\Policies\\TestimonialPolicy' => __DIR__ . '/../..' . '/app/Policies/TestimonialPolicy.php',
         'App\\Policies\\TestimonialQuestionPolicy' => __DIR__ . '/../..' . '/app/Policies/TestimonialQuestionPolicy.php',
+        'App\\Policies\\QuizAttemptPolicy' => __DIR__ . '/../..' . '/app/Policies/QuizAttemptPolicy.php',
+        'App\\Policies\\QuizPolicy' => __DIR__ . '/../..' . '/app/Policies/QuizPolicy.php',
         'App\\Policies\\UserProfilePolicy' => __DIR__ . '/../..' . '/app/Policies/UserProfilePolicy.php',
         'App\\Providers\\AppServiceProvider' => __DIR__ . '/../..' . '/app/Providers/AppServiceProvider.php',
         'App\\Rules\\PhoneNumber' => __DIR__ . '/../..' . '/app/Rules/PhoneNumber.php',

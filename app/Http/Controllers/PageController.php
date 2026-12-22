@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Article;
+use App\Models\CareerEvent;
 use App\Models\HeroSection;
 use App\Models\LearningMaterial;
 use App\Models\RatingQuestion;
@@ -45,6 +46,31 @@ class PageController extends Controller
             'topRecommendationLabel',
             'testimonials',
         ));
+        $upcomingEvents = $this->upcomingEvents();
+
+        return view('landing', compact('heroSections', 'latestArticles', 'popularMaterials', 'upcomingEvents'));
+    }
+
+    /**
+     * Kegiatan published yang mulai dalam 14 hari ke depan, paling dekat dulu.
+     *
+     * @return Collection<int, CareerEvent>
+     */
+    private function upcomingEvents(int $limit = 3): Collection
+    {
+        if (! Schema::hasTable('career_events')) {
+            return collect();
+        }
+
+        return CareerEvent::published()
+            ->upcoming()
+            ->where('start_at', '<=', now()->addDays(14))
+            ->with('admin.profile')
+            ->withCount('activeRegistrations')
+            ->orderBy('start_at')
+            ->orderBy('id')
+            ->take($limit)
+            ->get();
     }
 
     /**
