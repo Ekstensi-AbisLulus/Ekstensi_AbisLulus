@@ -39,16 +39,16 @@ class PageController extends Controller
                 ->get()
             : collect();
 
+        $upcomingEvents = $this->upcomingEvents();
+
         return view('landing', compact(
             'heroSections',
             'latestArticles',
             'recommendedMaterials',
             'topRecommendationLabel',
             'testimonials',
+            'upcomingEvents',
         ));
-        $upcomingEvents = $this->upcomingEvents();
-
-        return view('landing', compact('heroSections', 'latestArticles', 'popularMaterials', 'upcomingEvents'));
     }
 
     /**
