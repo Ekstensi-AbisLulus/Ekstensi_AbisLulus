@@ -87,7 +87,7 @@ import * as bootstrap from 'bootstrap';
     });
 
     const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-    const delayMs = immediate ? 0 : 800 + Math.floor(Math.random() * 1400);
+    const delayMs = immediate ? 0 : 500 + Math.floor(Math.random() * 700);
 
     window.setTimeout(() => {
         if (!document.querySelector('.modal.show')) {

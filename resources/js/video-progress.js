@@ -210,15 +210,23 @@
                 completed = true;
                 updateProgressUi();
 
+                if (data.rating_unlocked) {
+                    // Materi tanpa kuis selesai ditonton: muat ulang agar pop-up rating wajib muncul.
+                    window.location.reload();
+                    return data;
+                }
+
+                if (data.testimonial_ready) {
+                    // Aktivitas ke-3 (atau siklus +3) baru selesai lewat video: muat ulang agar pop-up testimoni langsung muncul otomatis.
+                    window.location.reload();
+                    return data;
+                }
+
                 if (data.quiz_unlocked) {
                     unlockQuizUi();
                     if (!wasCompleted) {
                         showCompletedNotice(true);
                     }
-                } else if (data.rating_unlocked) {
-                    // Materi tanpa kuis selesai ditonton: muat ulang agar pop-up rating wajib muncul.
-                    window.location.reload();
-                    return data;
                 } else if (!wasCompleted) {
                     showCompletedNotice(false);
                 }

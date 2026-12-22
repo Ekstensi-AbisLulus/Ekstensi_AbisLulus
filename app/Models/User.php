@@ -21,7 +21,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    public const TESTIMONIAL_MIN_ACTIVITIES = 5;
+    public const TESTIMONIAL_MIN_ACTIVITIES = 3;
 
     public const TESTIMONIAL_REPROMPT_STEP = 3;
 
@@ -379,7 +379,7 @@ class User extends Authenticatable
 
     /**
      * Pengguna memenuhi syarat mengisi testimoni (hanya role user, belum pernah mengisi,
-     * dan total aktivitas selesai >= 5).
+     * dan total riwayat aktivitas >= 3).
      */
     public function canSubmitTestimonial(?int $completedCount = null, ?bool $hasSubmitted = null): bool
     {
@@ -400,7 +400,7 @@ class User extends Authenticatable
 
     /**
      * Apakah pop-up testimoni perlu ditampilkan kepada pengguna:
-     * - mulai muncul saat aktivitas selesai >= 5,
+     * - mulai muncul saat total riwayat aktivitas >= 3 (akumulasi video, kuis, dan/atau kegiatan),
      * - bila pernah ditunda ("Nanti Saja"), muncul lagi setelah +3 aktivitas baru,
      * - berhenti permanen setelah pengguna mengisi testimoni.
      */

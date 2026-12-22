@@ -11,6 +11,8 @@ use Illuminate\Validation\Rule;
  */
 trait ValidatesMaterialCourseFields
 {
+    private const INVALID_COURSE_MESSAGE = 'Kursus tidak valid.';
+
     /**
      * @return array<string, mixed>
      */
@@ -26,7 +28,7 @@ trait ValidatesMaterialCourseFields
 
                     // Admin hanya boleh memasukkan materi ke kursus miliknya; super admin ke semua kursus.
                     if ($course && ! $this->user()?->can('update', $course)) {
-                        $fail('Kursus tidak valid.');
+                        $fail(self::INVALID_COURSE_MESSAGE);
                     }
                 },
             ],
@@ -51,8 +53,8 @@ trait ValidatesMaterialCourseFields
     {
         return [
             'course_id.required' => 'Kursus wajib dipilih.',
-            'course_id.integer' => 'Kursus tidak valid.',
-            'course_id.exists' => 'Kursus tidak valid.',
+            'course_id.integer' => self::INVALID_COURSE_MESSAGE,
+            'course_id.exists' => self::INVALID_COURSE_MESSAGE,
             'sort_order.integer' => 'Urutan harus berupa angka.',
             'sort_order.min' => 'Urutan minimal 1.',
             'sort_order.max' => 'Urutan maksimal 9999.',

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\EventStatus;
 use App\Enums\RegistrationStatus;
+use App\Http\Controllers\MaterialProgressController;
 use App\Models\CareerEvent;
 use App\Models\LearningMaterial;
 use App\Models\MaterialProgress;
@@ -65,17 +66,15 @@ class TestimonialFlowTest extends TestCase
         ]);
     }
 
-    public function test_prompt_requires_five_completed_activities_reprompts_every_three_on_dismiss_and_submits_once(): void
+    public function test_prompt_requires_three_activities_reprompts_every_three_on_dismiss_and_submits_once(): void
     {
         $user = User::factory()->create(['name' => 'Siti Pembelajar']);
 
-        // 4 aktivitas gabungan (2 video + 1 kuis + 1 kegiatan) -> belum muncul pop-up & submit ditolak
-        $this->addCompletedVideo($user);
+        // 2 aktivitas gabungan (1 video + 1 kuis) -> belum muncul pop-up & submit ditolak
         $this->addCompletedVideo($user);
         $this->addCompletedQuiz($user);
-        $this->addAttendedEvent($user);
 
-        $this->assertSame(4, $user->completedActivityCount());
+        $this->assertSame(2, $user->completedActivityCount());
 
         $this->actingAs($user)
             ->get(route('home'))
@@ -92,24 +91,24 @@ class TestimonialFlowTest extends TestCase
 
         $this->assertSame(0, Testimonial::count());
 
-        // Tambah aktivitas ke-5 -> pop-up muncul otomatis dengan pertanyaan default
-        $this->addCompletedVideo($user);
-        $this->assertSame(5, $user->completedActivityCount());
+        // Tambah aktivitas ke-3 (1 kegiatan -> akumulasi 1 video + 1 kuis + 1 kegiatan = 3) -> pop-up muncul otomatis
+        $this->addAttendedEvent($user);
+        $this->assertSame(3, $user->completedActivityCount());
 
         $this->actingAs($user)
             ->get(route('home'))
             ->assertOk()
             ->assertSee('dusk="testimonial-prompt-modal"', false)
-            ->assertSee('5 riwayat aktivitas')
+            ->assertSee('3 riwayat aktivitas')
             ->assertSee(TestimonialQuestion::DEFAULT_QUESTION);
 
-        // User menunda ("Nanti Saja") di aktivitas ke-5 -> tidak muncul di 5, 6, 7
+        // User menunda ("Nanti Saja") di aktivitas ke-3 -> tidak muncul di 3, 4, 5
         $this->actingAs($user)
             ->postJson(route('testimonials.dismiss'))
             ->assertOk()
             ->assertJson([
-                'dismissed_at_count' => 5,
-                'next_prompt_at_count' => 8,
+                'dismissed_at_count' => 3,
+                'next_prompt_at_count' => 6,
             ]);
 
         $this->actingAs($user->fresh())
@@ -119,22 +118,22 @@ class TestimonialFlowTest extends TestCase
 
         $this->addCompletedQuiz($user);
         $this->addAttendedEvent($user);
-        $this->assertSame(7, $user->completedActivityCount());
+        $this->assertSame(5, $user->completedActivityCount());
 
         $this->actingAs($user->fresh())
             ->get(route('home'))
             ->assertOk()
             ->assertDontSee('dusk="testimonial-prompt-modal"', false);
 
-        // Aktivitas ke-8 (5 + 3) -> pop-up muncul kembali!
+        // Aktivitas ke-6 (3 + 3) -> pop-up muncul kembali!
         $this->addCompletedVideo($user);
-        $this->assertSame(8, $user->completedActivityCount());
+        $this->assertSame(6, $user->completedActivityCount());
 
         $this->actingAs($user->fresh())
             ->get(route('home'))
             ->assertOk()
             ->assertSee('dusk="testimonial-prompt-modal"', false)
-            ->assertSee('8 riwayat aktivitas');
+            ->assertSee('6 riwayat aktivitas');
 
         // Kirim testimoni (hanya esai, tanpa bintang rating, default is_visible = false menunggu kurasi)
         $content = 'AbisLulus membantu saya menyusun CV, berlatih kuis, dan percaya diri menghadapi wawancara kerja.';
@@ -176,11 +175,11 @@ class TestimonialFlowTest extends TestCase
         $this->assertSame(1, Testimonial::count());
     }
 
-    public function test_prompt_appears_immediately_for_five_elearning_only_five_quizzes_only_or_five_events_only(): void
+    public function test_prompt_appears_automatically_for_any_combination_of_three_activities(): void
     {
-        // Kasus 1: 5 riwayat E-Learning saja (termasuk yang sedang ditonton)
+        // Kasus 1: 3 riwayat E-Learning (video) saja
         $elearningUser = User::factory()->create();
-        foreach (range(1, 5) as $unused) {
+        foreach (range(1, 3) as $unused) {
             MaterialProgress::factory()->create([
                 'user_id' => $elearningUser->id,
                 'material_id' => LearningMaterial::factory()->create(['is_published' => true])->id,
@@ -192,12 +191,12 @@ class TestimonialFlowTest extends TestCase
             ->get(route('home'))
             ->assertOk()
             ->assertSee('dusk="testimonial-prompt-modal"', false)
-            ->assertSee('5 riwayat aktivitas');
+            ->assertSee('3 riwayat aktivitas');
 
-        // Kasus 2: 5 riwayat Kuis saja (bahkan pada kuis yang sama dikerjakan 5 kali)
+        // Kasus 2: 3 riwayat Kuis saja
         $quizUser = User::factory()->create();
         $singleQuiz = Quiz::factory()->create();
-        foreach (range(1, 5) as $unused) {
+        foreach (range(1, 3) as $unused) {
             QuizAttempt::create([
                 'user_id' => $quizUser->id,
                 'quiz_id' => $singleQuiz->id,
@@ -213,11 +212,11 @@ class TestimonialFlowTest extends TestCase
             ->get(route('home'))
             ->assertOk()
             ->assertSee('dusk="testimonial-prompt-modal"', false)
-            ->assertSee('5 riwayat aktivitas');
+            ->assertSee('3 riwayat aktivitas');
 
-        // Kasus 3: 5 riwayat Kegiatan saja (status terdaftar aktif; yang dibatalkan tidak dihitung)
+        // Kasus 3: 3 riwayat Kegiatan saja (status terdaftar aktif)
         $eventUser = User::factory()->create();
-        foreach (range(1, 5) as $i) {
+        foreach (range(1, 3) as $i) {
             $event = CareerEvent::factory()->create([
                 'status' => EventStatus::Published,
                 'start_at' => now()->addDays($i),
@@ -230,9 +229,51 @@ class TestimonialFlowTest extends TestCase
             ]);
         }
 
+        $this->actingAs($eventUser)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('dusk="testimonial-prompt-modal"', false)
+            ->assertSee('3 riwayat aktivitas');
+
+        // Kasus 4: 2 Kegiatan + 1 Kuis
+        $eventQuizUser = User::factory()->create();
+        $this->addAttendedEvent($eventQuizUser);
+        $this->addAttendedEvent($eventQuizUser);
+        $this->addCompletedQuiz($eventQuizUser);
+
+        $this->actingAs($eventQuizUser)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('dusk="testimonial-prompt-modal"', false)
+            ->assertSee('3 riwayat aktivitas');
+
+        // Kasus 5: 2 Video + 1 Kuis
+        $videoQuizUser = User::factory()->create();
+        $this->addCompletedVideo($videoQuizUser);
+        $this->addCompletedVideo($videoQuizUser);
+        $this->addCompletedQuiz($videoQuizUser);
+
+        $this->actingAs($videoQuizUser)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('dusk="testimonial-prompt-modal"', false)
+            ->assertSee('3 riwayat aktivitas');
+
+        // Kasus 6: 1 Video + 1 Kuis + 1 Kegiatan
+        $mixedUser = User::factory()->create();
+        $this->addCompletedVideo($mixedUser);
+        $this->addCompletedQuiz($mixedUser);
+        $this->addAttendedEvent($mixedUser);
+
+        $this->actingAs($mixedUser)
+            ->get(route('home'))
+            ->assertOk()
+            ->assertSee('dusk="testimonial-prompt-modal"', false)
+            ->assertSee('3 riwayat aktivitas');
+
         // Kegiatan dibatalkan tidak dihitung ke ambang
         $cancelledOnlyUser = User::factory()->create();
-        foreach (range(1, 5) as $i) {
+        foreach (range(1, 3) as $i) {
             $event = CareerEvent::factory()->create(['status' => EventStatus::Published]);
             $event->registrations()->create([
                 'user_id' => $cancelledOnlyUser->id,
@@ -242,16 +283,50 @@ class TestimonialFlowTest extends TestCase
             ]);
         }
 
-        $this->actingAs($eventUser)
-            ->get(route('home'))
-            ->assertOk()
-            ->assertSee('dusk="testimonial-prompt-modal"', false)
-            ->assertSee('5 riwayat aktivitas');
-
         $this->actingAs($cancelledOnlyUser)
             ->get(route('home'))
             ->assertOk()
             ->assertDontSee('dusk="testimonial-prompt-modal"', false);
+    }
+
+    public function test_completing_third_activity_via_video_progress_signals_testimonial_ready(): void
+    {
+        $user = User::factory()->create();
+        $this->addCompletedVideo($user);
+        $this->addCompletedVideo($user);
+
+        // Video ke-3 memiliki kuis aktif sehingga rating wajib belum langsung terbuka saat video selesai
+        $thirdMaterial = LearningMaterial::factory()->create([
+            'is_published' => true,
+            'duration_seconds' => 100,
+        ]);
+        $quiz = Quiz::factory()->create(['material_id' => $thirdMaterial->id]);
+        $quiz->questions()->create([
+            'question_text' => 'Pertanyaan contoh?',
+            'option_a' => 'A',
+            'option_b' => 'B',
+            'option_c' => 'C',
+            'option_d' => 'D',
+            'correct_option' => 'a',
+        ]);
+
+        $this->actingAs($user)
+            ->withSession([
+                MaterialProgressController::watchStartedSessionKey($thirdMaterial->id) => now()->subSeconds(120)->timestamp,
+            ])
+            ->postJson(route('materials.progress.update', $thirdMaterial), [
+                'watched_seconds' => 100,
+                'duration_seconds' => 100,
+                'ended' => true,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'completed' => true,
+                'just_completed' => true,
+                'quiz_unlocked' => true,
+                'rating_unlocked' => false,
+                'testimonial_ready' => true,
+            ]);
     }
 
     public function test_admin_super_admin_and_guest_cannot_submit_or_see_testimonial_prompt(): void
@@ -277,7 +352,7 @@ class TestimonialFlowTest extends TestCase
     public function test_testimonial_submission_validates_content_length(): void
     {
         $user = User::factory()->create();
-        foreach (range(1, 5) as $unused) {
+        foreach (range(1, 3) as $unused) {
             $this->addCompletedVideo($user);
         }
 
@@ -293,7 +368,7 @@ class TestimonialFlowTest extends TestCase
             ->assertRedirect(route('home'))
             ->assertSessionHasErrors('content');
 
-        // Pengguna dengan < 5 aktivitas yang memaksa POST invalid tidak boleh memicu pop-up modal
+        // Pengguna dengan < 3 aktivitas yang memaksa POST invalid tidak boleh memicu pop-up modal
         $underThresholdUser = User::factory()->create();
         $this->actingAs($underThresholdUser)
             ->from(route('home'))

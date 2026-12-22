@@ -130,6 +130,10 @@ class MaterialProgressController extends Controller
             ->where('user_id', $user->id)
             ->where('material_id', $material->id)
             ->exists();
+        $ratingUnlocked = $isCompleted && ! $hasActiveQuiz && ! $alreadyRated;
+        $testimonialReady = $result['just_completed']
+            && ! $ratingUnlocked
+            && $user->shouldShowTestimonialPrompt();
 
         return response()->json([
             'max_watched_seconds' => $progress->max_watched_seconds,
@@ -139,7 +143,8 @@ class MaterialProgressController extends Controller
             'just_completed' => $result['just_completed'],
             'skipped' => $result['skipped'],
             'quiz_unlocked' => $isCompleted && $hasActiveQuiz,
-            'rating_unlocked' => $isCompleted && ! $hasActiveQuiz && ! $alreadyRated,
+            'rating_unlocked' => $ratingUnlocked,
+            'testimonial_ready' => $testimonialReady,
         ]);
     }
 

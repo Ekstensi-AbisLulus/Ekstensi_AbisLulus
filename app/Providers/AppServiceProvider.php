@@ -41,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
                     ->onlyInput('email'));
         });
 
-        // Pop-up testimoni otomatis bagi role user dengan aktivitas selesai >= 5 (ulang tiap +3 bila ditunda).
+        // Pop-up testimoni otomatis bagi role user dengan riwayat aktivitas >= 3 (ulang tiap +3 bila ditunda).
         View::composer('layouts.app', function ($view): void {
             $user = auth()->user();
 
