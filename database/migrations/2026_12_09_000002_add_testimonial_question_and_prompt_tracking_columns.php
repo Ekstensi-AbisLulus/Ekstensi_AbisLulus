@@ -31,7 +31,11 @@ return new class extends Migration
         });
 
         Schema::table('testimonials', function (Blueprint $table) {
+            // Di MySQL index unik user_id dipakai foreign key user_id, jadi foreign key
+            // dilepas dulu, index unik dihapus, lalu foreign key dipasang kembali.
+            $table->dropForeign(['user_id']);
             $table->dropUnique(['user_id']);
+            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
             $table->dropConstrainedForeignId('testimonial_question_id');
         });
     }

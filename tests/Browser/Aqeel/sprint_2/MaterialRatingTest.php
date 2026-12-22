@@ -14,7 +14,9 @@ use Facebook\WebDriver\WebDriverKeys;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Browser\Concerns\BuildsSprint2Data;
 use Tests\Browser\Concerns\CreatesTestUsers;
+use Tests\Browser\Concerns\SendsRawRequests;
 use Tests\DuskTestCase;
 
 /**
@@ -22,9 +24,10 @@ use Tests\DuskTestCase;
  */
 #[Group('aqeel')]
 #[Group('sprint_2')]
+#[Group('sprint2')]
 class MaterialRatingTest extends DuskTestCase
 {
-    use CreatesTestUsers, DatabaseMigrations;
+    use BuildsSprint2Data, CreatesTestUsers, DatabaseMigrations, SendsRawRequests;
 
     private const YOUTUBE_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
@@ -634,9 +637,12 @@ class MaterialRatingTest extends DuskTestCase
 
             // Langkah 1: Tekan Esc & klik backdrop -> modal tetap terbuka dan tidak ada tombol X / Batal.
             $browser->assertMissing('@close-rating-modal-x')
-                ->assertMissing('@close-rating-modal')
-                ->keys('body', WebDriverKeys::ESCAPE)
-                ->pause(300);
+                ->assertMissing('@close-rating-modal');
+
+            // Kirim Esc ke elemen yang sedang fokus (modal). keys('body', ...) tidak bisa dipakai karena
+            // Dusk menambahkan prefix "body" sehingga selector menjadi "body body".
+            $browser->driver->getKeyboard()->sendKeys(WebDriverKeys::ESCAPE);
+            $browser->pause(300);
 
             $browser->script("document.querySelector('[dusk=\"rating-modal\"]')?.click();");
             $browser->pause(300);
@@ -800,18 +806,21 @@ class MaterialRatingTest extends DuskTestCase
         $material = LearningMaterial::factory()->create([
             'is_published' => true,
             'video_url' => self::YOUTUBE_URL,
-            'duration_seconds' => 10,
+            'duration_seconds' => 100,
         ]);
         Quiz::factory()->withQuestions(2, 2)->create([
             'material_id' => $material->id,
             'created_by' => $material->admin_id,
         ]);
 
+        // Progres awal 93/100 detik: masih di bawah batas selesai 95% (COMPLETION_RATIO), sehingga heartbeat
+        // pertama belum menyelesaikan video, tetapi cukup dekat ke akhir agar event ENDED lolos penjaga
+        // anti-skip di video-progress.js (>= floor(100 * 0.95) - 3 = 92).
         MaterialProgress::factory()->create([
             'user_id' => $user->id,
             'material_id' => $material->id,
-            'max_watched_seconds' => 9,
-            'duration_seconds' => 10,
+            'max_watched_seconds' => 93,
+            'duration_seconds' => 100,
             'completed_at' => null,
             'last_seen_at' => now()->subSeconds(3),
         ]);
@@ -821,7 +830,7 @@ class MaterialRatingTest extends DuskTestCase
                 ->visit("/e-learning/{$material->id}")
                 ->assertDisabled('@quiz-button');
 
-            $this->mountMockYoutubePlayer($browser, 9, 10);
+            $this->mountMockYoutubePlayer($browser, 93, 100);
 
             // Intercept fetch progres: tahan request pertama (simulasi Slow 3G) sampai event ENDED dipicu.
             $browser->script(<<<'JS'
@@ -849,7 +858,7 @@ class MaterialRatingTest extends DuskTestCase
                 window.__mockYtHandlers.onStateChange?.({ target: window.__mockYtPlayer, data: window.YT.PlayerState.PLAYING });
 
                 // 2) Tepat saat request pertama masih in-flight, picu event ENDED -> masuk antrean pendingEndedSync.
-                window.__mockYtState.currentTime = 10;
+                window.__mockYtState.currentTime = 100;
                 window.__mockYtHandlers.onStateChange?.({ target: window.__mockYtPlayer, data: window.YT.PlayerState.ENDED });
 
                 // 3) Lepaskan respons request pertama -> blok finally harus otomatis mengirim request ENDED.
@@ -961,129 +970,8 @@ class MaterialRatingTest extends DuskTestCase
         ]);
     }
 
-    private function completeVideo(User $user, LearningMaterial $material): void
-    {
-        MaterialProgress::factory()->completed()->create([
-            'user_id' => $user->id,
-            'material_id' => $material->id,
-        ]);
-    }
-
     private function ratingModalShownJs(): string
     {
         return "document.querySelector('[dusk=\"rating-modal\"]')?.classList.contains('show')";
-    }
-
-    /**
-     * Pasang mock window.YT.Player agar logika real video-progress.js (rewind, restart,
-     * anti-percepat > 1x, anti-skip maju, race condition ENDED) teruji deterministik di headless Chrome.
-     */
-    private function mountMockYoutubePlayer(Browser $browser, int $initialSeconds, int $durationSeconds): void
-    {
-        $browser->script(<<<JS
-            (function () {
-                window.__mockYtState = {
-                    currentTime: {$initialSeconds},
-                    duration: {$durationSeconds},
-                    playbackRate: 1,
-                };
-                window.__mockYtHandlers = {};
-                window.YT = {
-                    PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 },
-                    Player: function (iframeId, options) {
-                        window.__mockYtHandlers = options?.events || {};
-                        window.__mockYtPlayer = {
-                            getCurrentTime: () => window.__mockYtState.currentTime,
-                            getDuration: () => window.__mockYtState.duration,
-                            getPlaybackRate: () => window.__mockYtState.playbackRate,
-                            setPlaybackRate: (rate) => { window.__mockYtState.playbackRate = rate; },
-                            seekTo: (sec) => { window.__mockYtState.currentTime = sec; },
-                            playVideo: () => {},
-                        };
-                        window.__mockYtHandlers.onReady?.({ target: window.__mockYtPlayer });
-                        return window.__mockYtPlayer;
-                    },
-                };
-                if (typeof window.onYouTubeIframeAPIReady === 'function') {
-                    window.onYouTubeIframeAPIReady();
-                }
-            })();
-        JS);
-    }
-
-    /**
-     * @param  array<string, string>  $fields
-     */
-    private function submitHiddenForm(Browser $browser, string $action, string $method = 'POST', array $fields = []): void
-    {
-        $payload = json_encode([
-            'action' => $action,
-            'method' => strtoupper($method),
-            'fields' => $fields,
-        ], JSON_THROW_ON_ERROR);
-
-        $browser->waitForReload(function (Browser $b) use ($payload) {
-            $b->script(<<<JS
-                (function (cfg) {
-                    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                    const form = document.createElement('form');
-                    form.method = 'POST';
-                    form.action = cfg.action;
-                    const addInput = (name, value) => {
-                        const input = document.createElement('input');
-                        input.type = 'hidden';
-                        input.name = name;
-                        input.value = value;
-                        form.appendChild(input);
-                    };
-                    addInput('_token', token);
-                    if (cfg.method !== 'POST') {
-                        addInput('_method', cfg.method);
-                    }
-                    Object.entries(cfg.fields).forEach(([k, v]) => addInput(k, v));
-                    document.body.appendChild(form);
-                    form.submit();
-                })({$payload});
-            JS);
-        });
-    }
-
-    /**
-     * @param  array<string, mixed>  $body
-     * @return array{status: int, body: string, json: ?array<string, mixed>}
-     */
-    private function fetchJson(Browser $browser, string $url, string $method = 'POST', array $body = []): array
-    {
-        $payload = json_encode([
-            'url' => $url,
-            'method' => strtoupper($method),
-            'body' => $body,
-        ], JSON_THROW_ON_ERROR);
-
-        $browser->script(<<<JS
-            window.__duskFetchJson = null;
-            (async function (cfg) {
-                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                const res = await fetch(cfg.url, {
-                    method: cfg.method,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': token,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: cfg.method === 'GET' ? undefined : JSON.stringify(cfg.body),
-                    credentials: 'same-origin',
-                });
-                const text = await res.text();
-                let parsed = null;
-                try { parsed = JSON.parse(text); } catch {}
-                window.__duskFetchJson = { status: res.status, body: text, json: parsed };
-            })({$payload});
-        JS);
-
-        $browser->waitUntil('window.__duskFetchJson !== null', 5);
-
-        return $browser->script('return window.__duskFetchJson;')[0];
     }
 }

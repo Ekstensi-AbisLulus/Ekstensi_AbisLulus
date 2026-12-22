@@ -193,8 +193,12 @@
             const data = await response.json();
 
             if (typeof data.max_watched_seconds === 'number') {
-                maxWatched = data.max_watched_seconds;
-                lastSyncedWatched = maxWatched;
+                // Bila video sudah ENDED selagi request ini berjalan (pendingEndedSync), jangan timpa maxWatched
+                // dengan nilai lama dari server: sinyal ENDED yang diantrekan harus terkirim dengan posisi akhir video.
+                if (!pendingEndedSync) {
+                    maxWatched = data.max_watched_seconds;
+                }
+                lastSyncedWatched = data.max_watched_seconds;
             }
 
             if (typeof data.duration_seconds === 'number' && data.duration_seconds > 0) {
@@ -325,7 +329,16 @@
             }, 250);
         }
 
+        let reviewButtonsBound = false;
+
         function bindReviewButtons() {
+            // onReady bisa terpanggil lebih dari sekali (mis. player dibuat ulang): pasang listener hanya sekali,
+            // agar satu klik "Mundur 10 detik" tidak memundurkan video berkali-kali.
+            if (reviewButtonsBound) {
+                return;
+            }
+            reviewButtonsBound = true;
+
             if (rewindButton) {
                 rewindButton.disabled = false;
                 rewindButton.addEventListener('click', () => {

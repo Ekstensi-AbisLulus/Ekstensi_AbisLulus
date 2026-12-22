@@ -12,9 +12,13 @@ class LearningMaterialPolicy
         return $user->isAdmin() || $user->isSuperAdmin();
     }
 
+    /**
+     * Detail materi di panel admin (termasuk rincian rating & nama penilai):
+     * hanya pemilik materi atau Super Admin, sama seperti CoursePolicy::view.
+     */
     public function view(User $user, LearningMaterial $material): bool
     {
-        return $user->isAdmin() || $user->isSuperAdmin();
+        return $user->isSuperAdmin() || ($user->isAdmin() && $material->admin_id === $user->id);
     }
 
     public function create(User $user): bool

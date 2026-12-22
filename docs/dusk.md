@@ -256,18 +256,70 @@ Format gambar yang didukung: `png`, `jpg`/`jpeg`, `gif` (`webp` hanya jika GD di
 
 ### Helper Sprint 2
 
-Saat dokumen ini ditulis (22 Des 2026), helper Sprint 2 masih berupa method `private` di dalam `tests/Browser/Aqeel/sprint_2/MaterialRatingTest.php`, sehingga belum bisa dipakai anggota lain:
+Helper Sprint 2 ada di dua trait bersama di `tests/Browser/Concerns/`. Pakai trait ini, **jangan menyalin** method-nya ke file test sendiri.
 
-| Method di test Aqeel | Fungsi |
+#### Trait `Tests\Browser\Concerns\SendsRawRequests` (aturan 13)
+
+| Method | Fungsi |
 |---|---|
-| `submitHiddenForm($browser, $action, $method, $fields)` | Mengirim request POST/PUT/PATCH/DELETE langsung lewat form tersembunyi (dengan `_token` dan `_method`) |
-| `fetchJson($browser, $url, $method, $body)` | Mengirim request JSON (`fetch`) dari browser dan mengembalikan respons |
-| `completeVideo($user, $material)` | Mengisi `material_progress` selesai tanpa memutar video |
-| `mountMockYoutubePlayer($browser, $start, $duration)` | Mengganti player YouTube dengan tiruan yang bisa dikendalikan test |
+| `submitHiddenForm($browser, $action, $method = 'POST', $fields = [])` | Mengirim form tersembunyi (dengan `_token` dan `_method`) dari browser, lalu menunggu halaman dimuat ulang. Dipakai untuk langkah "Kirim POST/PUT/PATCH/DELETE ... langsung". `$fields` boleh bersarang: `['questions' => [['options' => [['text' => 'A'], ['text' => 'B']]]]]` dikirim sebagai `questions[0][options][0][text]`, `questions[0][options][1][text]`. Nilai `true`/`false` dikirim `'1'`/`'0'`, `null` dikirim `''`. |
+| `fetchJson($browser, $url, $method = 'POST', $body = [])` | Mengirim request JSON (`fetch`) dari browser. Mengembalikan `['status' => int, 'body' => string, 'json' => ?array]`. |
+| `fetchStatus($browser, $url, $method = 'POST', $body = [])` | Sama dengan `fetchJson()`, tetapi hanya mengembalikan `status` dan `body`. Cocok untuk memastikan 403/404/419. |
 
-Rencana tim: method di atas dipindahkan ke trait bersama di `tests/Browser/Concerns/` (mis. `SendsRawRequests`, `BuildsSprint2Data`) supaya semua anggota memakai cara yang sama. Sampai trait itu ada, **jangan menyalin ulang** method tersebut ke banyak file; tambahkan trait-nya sekali, lalu perbarui tabel ini dengan nama trait dan cara pemakaiannya.
+Panggil setelah `loginAs()` dan `visit()` sebuah halaman aplikasi (token CSRF diambil dari `<meta name="csrf-token">` halaman itu).
 
-Kebutuhan data yang paling sering muncul di test plan Sprint 2 dan sebaiknya disediakan helper bersama: kursus berisi beberapa materi, kuis lengkap dengan soal & opsi, percobaan kuis beserta `quiz_answers`, kegiatan dengan jadwal relatif terhadap sekarang, dan pendaftaran kegiatan dengan status tertentu. Factory yang tersedia: `Course`, `LearningMaterial`, `Quiz`, `MaterialProgress`, `CareerEvent`, `LearningReview`, `Testimonial`, `User`, `UserProfile`, `Article`, `HeroSection`. Belum ada factory untuk `Question`, `AnswerOption`, `QuizAttempt`, `QuizAnswer`, dan `EventRegistration`, jadi buat lewat `Model::create()`.
+- `fetchJson()`/`fetchStatus()` boleh dipanggil dari halaman error 403/404 bawaan Laravel (yang tidak punya meta CSRF): helper otomatis memakai cookie `XSRF-TOKEN` sebagai header `X-XSRF-TOKEN`. Tanpa token, request ditolak CSRF dengan **419** sebelum sampai ke pemeriksaan role, sehingga test 403 menjadi salah.
+- `submitHiddenForm()` **harus** dipanggil dari halaman aplikasi biasa (mis. `->visit('/')` dulu), karena form tidak bisa mengirim header.
+
+#### Trait `Tests\Browser\Concerns\BuildsSprint2Data`
+
+| Method | Fungsi |
+|---|---|
+| `completeVideo($user, $material)` | Mengisi `material_progress` selesai tanpa memutar video (membuka kuis). Mengembalikan `MaterialProgress`. |
+| `mountMockYoutubePlayer($browser, $initialSeconds, $durationSeconds)` | Mengganti player YouTube dengan tiruan yang bisa dikendalikan test (`window.__mockYtState`, `window.__mockYtHandlers`). Panggil setelah `visit()` halaman materi. |
+| `makeCourseWithMaterials($count = 3, $courseAttributes = [], $admin = null, $materialAttributes = [])` | Kursus published berisi `$count` materi published (`sort_order` 1..N). Admin baru dibuat bila `$admin` kosong. Relasi `materials` sudah dimuat. |
+| `makeQuizWithQuestions($questions = 5, $options = 4, $attributes = [], $material = null)` | Kuis lengkap dengan soal & opsi; **opsi pertama tiap soal adalah jawaban benar**. Bila `$material` diberikan, kuis ditautkan ke materi itu dan dibuat oleh pemilik materinya. Relasi `questions.options` sudah dimuat. |
+| `makeAttempt($user, $quiz, $correct = null, $completedAt = null)` | Percobaan kuis selesai beserta `quiz_answers` untuk setiap soal. `$correct` soal pertama dijawab benar, sisanya salah (`null` = semua benar). Skor dihitung dengan `QuizAttempt::calculateScore()`, sama seperti saat pengguna submit. |
+| `makeEvent($attributes = [], $startsInMinutes = 1440, $durationMinutes = 120, $admin = null)` | Kegiatan published yang mulai `$startsInMinutes` menit dari sekarang (negatif = sudah mulai/lewat). Atribut lain (`capacity`, `registration_closes_at`, `status`, `meeting_url`, ...) lewat `$attributes`. Ingat jarak aman (aturan 14). |
+| `registerUser($user, $event, $status = RegistrationStatus::Registered, $attributes = [])` | Pendaftaran kegiatan dengan status tertentu (enum atau string `'registered'`, `'cancelled'`, `'attended'`, `'absent'`). Status `cancelled` otomatis mengisi `cancelled_at`; `checked_in_at`, `checked_out_at`, dll. lewat `$attributes`. |
+
+Contoh pemakaian:
+
+```php
+use Tests\Browser\Concerns\BuildsSprint2Data;
+use Tests\Browser\Concerns\SendsRawRequests;
+
+class QuizUpdateTest extends DuskTestCase
+{
+    use BuildsSprint2Data, CreatesTestUsers, DatabaseMigrations, SendsRawRequests;
+
+    public function test_tc_quiz_update_00x_ringkasan(): void
+    {
+        $admin = $this->makeAdmin();
+        $quiz = $this->makeQuizWithQuestions(2, 4, ['created_by' => $admin->id]);
+        $title = $quiz->title;
+
+        $this->browse(function (Browser $browser) use ($admin, $quiz) {
+            $browser->loginAs($admin)->visit('/admin/dashboard');
+
+            $this->submitHiddenForm($browser, "/admin/quizzes/{$quiz->id}", 'PUT', [
+                'title' => '',
+                'questions' => [
+                    ['text' => 'Soal 1', 'correct' => 0, 'options' => [['text' => 'A'], ['text' => 'B']]],
+                ],
+            ]);
+
+            $browser->assertSee('...');
+        });
+
+        $this->assertSame($title, $quiz->fresh()->title); // data tidak berubah
+    }
+}
+```
+
+Nama field pada contoh di atas hanya ilustrasi; cocokkan dengan FormRequest fitur yang diuji.
+
+Kedua trait dipakai bersama oleh semua anggota (termasuk test Aqeel). Perubahan pada trait harus tetap kompatibel dengan pemanggil yang sudah ada; tambahkan parameter baru di akhir dengan nilai default, dan jalankan `php artisan dusk --group=sprint2` setelahnya.
 
 ---
 

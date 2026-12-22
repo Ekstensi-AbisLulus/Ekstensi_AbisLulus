@@ -15,7 +15,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Browser\Concerns\BuildsSprint2Data;
 use Tests\Browser\Concerns\CreatesTestUsers;
+use Tests\Browser\Concerns\SendsRawRequests;
 use Tests\DuskTestCase;
 
 /**
@@ -23,9 +25,10 @@ use Tests\DuskTestCase;
  */
 #[Group('aqeel')]
 #[Group('sprint_2')]
+#[Group('sprint2')]
 class TestimonialTest extends DuskTestCase
 {
-    use CreatesTestUsers, DatabaseMigrations;
+    use BuildsSprint2Data, CreatesTestUsers, DatabaseMigrations, SendsRawRequests;
 
     /**
      * Case ID  : TC.Testimoni.001
@@ -60,7 +63,7 @@ class TestimonialTest extends DuskTestCase
             // Langkah 3: Login sebagai Pengguna (>= 5 aktivitas) & cek pertanyaan baru di pop-up.
             $browser->loginAs($eligibleUser)
                 ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
+                ->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
                 ->assertSeeIn('@testimonial-question-text', $newQuestion)
                 ->shot('Aqeel/sprint_2/TC.Testimoni.001-step3');
         });
@@ -111,28 +114,61 @@ class TestimonialTest extends DuskTestCase
 
     /**
      * Case ID  : TC.Testimoni.003
-     * Test Case: Pengguna dengan tepat 5 riwayat aktivitas (E-Learning saja, Kuis saja,
-     *            Kegiatan saja, atau gabungan) melihat pop-up dan mengirim esai tepat 20 & 500 karakter.
+     * Test Case: Pemicu pop-up testimoni pada batas minimum tepat 3 riwayat aktivitas (tunggal, gabungan,
+     *            dan aktivitas ke-3 lewat penyelesaian video yang punya kuis) serta batas valid esai 20 & 500 karakter.
+     * Expected : Pop-up muncul otomatis menampilkan "3 riwayat aktivitas", pertanyaan master aktif, field esai
+     *            tanpa rating bintang, tombol "Nanti Saja" & "Kirim Testimoni". Bila aktivitas ke-3 selesai lewat
+     *            video berkuis, POST /e-learning/{material}/progres mengembalikan testimonial_ready: true dan halaman
+     *            reload otomatis memunculkan pop-up. Esai 20/500 karakter tersimpan (is_visible = false, rating = null)
+     *            dengan flash "Terima kasih! Testimonimu berhasil dikirim dan menunggu kurasi Super Admin."
      */
-    public function test_tc_testimoni_003_pemicu_popup_5_aktivitas_dan_batas_valid_esai(): void
+    public function test_tc_testimoni_003_pemicu_popup_3_aktivitas_dan_batas_valid_esai(): void
     {
-        // Partisi 1: 5 E-Learning saja
-        $elearningUser = $this->makeUser(['name' => 'User Lima Video']);
-        $this->seedCompletedVideos($elearningUser, 5);
+        // Partisi aktivitas yang tepat berjumlah 3 (BVA batas bawah valid).
+        $partitions = [
+            '3-elearning' => [3, 0, 0],
+            '3-kuis' => [0, 3, 0],
+            '3-kegiatan' => [0, 0, 3],
+            '2-kegiatan-1-kuis' => [0, 1, 2],
+            '2-video-1-kuis' => [2, 1, 0],
+            '1-video-1-kuis-1-kegiatan' => [1, 1, 1],
+        ];
 
-        // Partisi 2: 5 Kuis selesai saja
-        $quizUser = $this->makeUser(['name' => 'User Lima Kuis']);
-        $this->seedCompletedQuizzes($quizUser, 5);
+        $users = [];
+        foreach ($partitions as $label => [$videos, $quizzes, $events]) {
+            $users[$label] = $this->makeUser(['name' => 'User '.str_replace('-', ' ', $label)]);
+            if ($videos > 0) {
+                $this->seedCompletedVideos($users[$label], $videos);
+            }
+            if ($quizzes > 0) {
+                $this->seedCompletedQuizzes($users[$label], $quizzes);
+            }
+            if ($events > 0) {
+                $this->seedActiveEvents($users[$label], $events);
+            }
+            $this->assertSame(3, $users[$label]->completedActivityCount(), "Partisi {$label} harus tepat 3 aktivitas.");
+        }
 
-        // Partisi 3: 5 Kegiatan aktif saja
-        $eventUser = $this->makeUser(['name' => 'User Lima Kegiatan']);
-        $this->seedActiveEvents($eventUser, 5);
+        // Partisi video: 2 aktivitas, lalu aktivitas ke-3 = menyelesaikan video yang punya kuis aktif.
+        // (a) lewat request langsung ke endpoint progres, (b) lewat video-progress.js dengan player tiruan.
+        $videoMaterials = [];
+        $videoUsers = [];
+        foreach (['endpoint', 'auto-reload'] as $label) {
+            $videoUsers[$label] = $this->makeUser(['name' => "User video ke-3 {$label}"]);
+            $this->seedCompletedVideos($videoUsers[$label], 1);
+            $this->seedCompletedQuizzes($videoUsers[$label], 1);
+            $this->assertSame(2, $videoUsers[$label]->completedActivityCount());
 
-        // Partisi 4: Gabungan (2 E-Learning + 2 Kuis + 1 Kegiatan)
-        $mixedUser = $this->makeUser(['name' => 'User Gabungan']);
-        $this->seedCompletedVideos($mixedUser, 2);
-        $this->seedCompletedQuizzes($mixedUser, 2);
-        $this->seedActiveEvents($mixedUser, 1);
+            $videoMaterials[$label] = LearningMaterial::factory()->create([
+                'is_published' => true,
+                'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                'duration_seconds' => 10,
+            ]);
+            Quiz::factory()->withQuestions(2, 2)->create([
+                'material_id' => $videoMaterials[$label]->id,
+                'created_by' => $videoMaterials[$label]->admin_id,
+            ]);
+        }
 
         $minEssay = 'AbisLulus sangat ok!'; // tepat 20 karakter
         $maxEssay = str_repeat('B', 500);     // tepat 500 karakter
@@ -140,52 +176,98 @@ class TestimonialTest extends DuskTestCase
         $this->assertSame(20, mb_strlen($minEssay));
         $this->assertSame(500, mb_strlen($maxEssay));
 
-        $this->browse(function (Browser $browser) use ($elearningUser, $quizUser, $eventUser, $mixedUser, $minEssay, $maxEssay) {
-            // Cek semua 4 partisi memicu pop-up otomatis tanpa rating bintang.
-            foreach ([$elearningUser, $quizUser, $eventUser, $mixedUser] as $index => $candidate) {
-                $browser->loginAs($candidate)
-                    ->visit('/')
-                    ->waitUntil($this->testimonialModalShownJs(), 5)
-                    ->assertSeeIn('@testimonial-prompt-modal', '5 riwayat aktivitas')
+        $this->browse(function (Browser $browser) use ($users, $videoUsers, $videoMaterials, $minEssay, $maxEssay) {
+            // Langkah 1: Semua partisi 3 aktivitas memicu pop-up otomatis tanpa rating bintang.
+            foreach ($users as $label => $candidate) {
+                $browser->loginAs($candidate)->visit('/');
+                $this->waitForTestimonialModalFullyShown($browser);
+                $browser->assertSeeIn('@testimonial-prompt-modal', '3 riwayat aktivitas')
                     ->assertSeeIn('@testimonial-question-text', TestimonialQuestion::DEFAULT_QUESTION)
                     ->assertVisible('@testimonial-content-input')
                     ->assertVisible('@testimonial-dismiss-button')
                     ->assertVisible('@testimonial-submit-button')
-                    ->assertMissing('[dusk="testimonial-prompt-modal"] input[name="rating"]');
-
-                if ($index === 0) {
-                    $browser->shot('Aqeel/sprint_2/TC.Testimoni.003-step1');
-                }
+                    ->assertMissing('[dusk="testimonial-prompt-modal"] input[name="rating"]')
+                    ->shot("Aqeel/sprint_2/TC.Testimoni.003-step1-{$label}");
             }
 
+            // Langkah 1 (video, a): aktivitas ke-3 diselesaikan lewat POST progres -> testimonial_ready: true.
+            $material = $videoMaterials['endpoint'];
+            $browser->loginAs($videoUsers['endpoint'])
+                ->visit("/e-learning/{$material->id}")
+                ->assertMissing('@testimonial-prompt-modal');
+
+            $progressRes = $this->fetchJson($browser, "/e-learning/{$material->id}/progres", 'POST', [
+                'watched_seconds' => 10,
+                'duration_seconds' => 10,
+                'ended' => true,
+            ]);
+
+            $this->assertSame(200, $progressRes['status']);
+            $this->assertTrue($progressRes['json']['just_completed']);
+            $this->assertTrue($progressRes['json']['quiz_unlocked']);
+            $this->assertFalse($progressRes['json']['rating_unlocked']);
+            $this->assertTrue($progressRes['json']['testimonial_ready']);
+
+            $browser->visit("/e-learning/{$material->id}");
+            $this->waitForTestimonialModalFullyShown($browser);
+            $browser->assertSeeIn('@testimonial-prompt-modal', '3 riwayat aktivitas')
+                ->shot('Aqeel/sprint_2/TC.Testimoni.003-step1-video-endpoint');
+
+            // Langkah 1 (video, b): video-progress.js menerima testimonial_ready lalu memuat ulang halaman sendiri.
+            $material = $videoMaterials['auto-reload'];
+            $browser->loginAs($videoUsers['auto-reload'])
+                ->visit("/e-learning/{$material->id}")
+                ->assertMissing('@testimonial-prompt-modal');
+
+            // Simulasikan pemutaran normal 0 -> 10 detik (naik 1 detik tiap 300 ms, di bawah batas anti-skip 1,8 detik
+            // per polling), lalu event ENDED. video-progress.js mengirim progres sendiri dan reload saat testimonial_ready.
+            $this->mountMockYoutubePlayer($browser, 0, 10);
+            $browser->waitForReload(function (Browser $b) {
+                $b->script(<<<'JS'
+                    const state = window.__mockYtState;
+                    const handlers = window.__mockYtHandlers;
+                    handlers.onStateChange?.({ target: window.__mockYtPlayer, data: window.YT.PlayerState.PLAYING });
+                    const timer = window.setInterval(() => {
+                        state.currentTime = Math.min(state.duration, state.currentTime + 1);
+                        if (state.currentTime >= state.duration) {
+                            window.clearInterval(timer);
+                            window.setTimeout(() => {
+                                handlers.onStateChange?.({ target: window.__mockYtPlayer, data: window.YT.PlayerState.ENDED });
+                            }, 400);
+                        }
+                    }, 300);
+                JS);
+            }, 15);
+            $this->waitForTestimonialModalFullyShown($browser);
+            $browser->assertSeeIn('@testimonial-prompt-modal', '3 riwayat aktivitas')
+                ->shot('Aqeel/sprint_2/TC.Testimoni.003-step1-video-auto-reload');
+
             // Langkah 2a: Submit tepat 20 karakter (batas bawah valid).
-            $browser->loginAs($elearningUser)
-                ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
-                ->type('@testimonial-content-input', $minEssay)
+            $browser->loginAs($users['3-elearning'])->visit('/');
+            $this->waitForTestimonialModalFullyShown($browser);
+            $browser->type('@testimonial-content-input', $minEssay)
                 ->clickAndWaitForReload('@testimonial-submit-button')
                 ->assertSee('Terima kasih! Testimonimu berhasil dikirim dan menunggu kurasi Super Admin.')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.003-step2-min20');
 
-            // Langkah 2b: Submit tepat 500 karakter (batas atas valid).
-            $browser->loginAs($mixedUser)
-                ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
-                ->type('@testimonial-content-input', $maxEssay)
+            // Langkah 2b: Akun lain submit tepat 500 karakter (batas atas valid).
+            $browser->loginAs($users['1-video-1-kuis-1-kegiatan'])->visit('/');
+            $this->waitForTestimonialModalFullyShown($browser);
+            $browser->type('@testimonial-content-input', $maxEssay)
                 ->clickAndWaitForReload('@testimonial-submit-button')
                 ->assertSee('Terima kasih! Testimonimu berhasil dikirim dan menunggu kurasi Super Admin.')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.003-step2-max500');
         });
 
         $this->assertDatabaseHas('testimonials', [
-            'user_id' => $elearningUser->id,
+            'user_id' => $users['3-elearning']->id,
             'content' => $minEssay,
             'rating' => null,
             'is_visible' => false,
         ]);
 
         $this->assertDatabaseHas('testimonials', [
-            'user_id' => $mixedUser->id,
+            'user_id' => $users['1-video-1-kuis-1-kegiatan']->id,
             'content' => $maxEssay,
             'rating' => null,
             'is_visible' => false,
@@ -194,44 +276,57 @@ class TestimonialTest extends DuskTestCase
 
     /**
      * Case ID  : TC.Testimoni.004
-     * Test Case: Pengguna dengan 4 aktivitas valid (+ 1 kegiatan dibatalkan) tidak melihat pop-up
-     *            dan ditolak bila mengirim request langsung POST /testimoni.
+     * Test Case: Pengguna yang baru memiliki 2 riwayat aktivitas (atau 3 kegiatan yang seluruhnya
+     *            dibatalkan) tidak melihat pop-up dan ditolak bila mengirim request langsung POST /testimoni.
+     * Expected : Pop-up tidak dirender di Beranda, E-Learning, dan Riwayat (aktivitas valid < 3);
+     *            POST /testimoni ditolak dengan flash error "Diperlukan minimal 3 riwayat aktivitas ...",
+     *            tidak ada data baru di tabel testimonials.
      */
-    public function test_tc_testimoni_004_penolakan_di_bawah_5_aktivitas(): void
+    public function test_tc_testimoni_004_penolakan_di_bawah_3_aktivitas(): void
     {
-        $user = $this->makeUser(['name' => 'User Empat Aktivitas']);
-        $this->seedCompletedVideos($user, 2);
-        $this->seedCompletedQuizzes($user, 1);
-        $this->seedActiveEvents($user, 1);
+        // Partisi 1: tepat 2 aktivitas valid (BVA batas bawah invalid).
+        $twoActivitiesUser = $this->makeUser(['name' => 'User Dua Aktivitas']);
+        $this->seedCompletedVideos($twoActivitiesUser, 1);
+        $this->seedCompletedQuizzes($twoActivitiesUser, 1);
 
-        // Kegiatan berstatus Cancelled tidak boleh dihitung.
-        $cancelledEvent = CareerEvent::factory()->create(['status' => EventStatus::Published]);
-        $cancelledEvent->registrations()->create([
-            'user_id' => $user->id,
-            'status' => RegistrationStatus::Cancelled,
-            'registered_at' => now(),
-            'cancelled_at' => now(),
-        ]);
-
-        $this->assertSame(4, $user->completedActivityCount());
-
-        $this->browse(function (Browser $browser) use ($user) {
-            // Langkah 1: Pop-up tidak dirender di Beranda, E-Learning, maupun Riwayat.
-            foreach (['/', '/e-learning', '/profil/riwayat/e-learning'] as $path) {
-                $browser->loginAs($user)
-                    ->visit($path)
-                    ->assertMissing('@testimonial-prompt-modal');
-            }
-            $browser->shot('Aqeel/sprint_2/TC.Testimoni.004-step1');
-
-            // Langkah 2: Bypass POST /testimoni langsung dari browser session.
-            $browser->visit('/');
-            $this->submitHiddenForm($browser, '/testimoni', 'POST', [
-                'content' => 'Pengalaman belajar bersama AbisLulus sangat bermanfaat dan mudah dipahami.',
+        // Partisi 2: 3 kegiatan yang seluruhnya dibatalkan (tidak dihitung).
+        $cancelledUser = $this->makeUser(['name' => 'User Tiga Kegiatan Batal']);
+        foreach (range(1, 3) as $i) {
+            $cancelledEvent = CareerEvent::factory()->create([
+                'status' => EventStatus::Published,
+                'start_at' => now()->addDays($i),
+                'end_at' => now()->addDays($i)->addHours(2),
             ]);
+            $cancelledEvent->registrations()->create([
+                'user_id' => $cancelledUser->id,
+                'status' => RegistrationStatus::Cancelled,
+                'registered_at' => now(),
+                'cancelled_at' => now(),
+            ]);
+        }
 
-            $browser->assertSee('Diperlukan minimal 5 riwayat aktivitas (E-Learning, kuis, atau kegiatan) untuk mengirim testimoni.')
-                ->shot('Aqeel/sprint_2/TC.Testimoni.004-step2');
+        $this->assertSame(2, $twoActivitiesUser->completedActivityCount());
+        $this->assertSame(0, $cancelledUser->completedActivityCount());
+
+        $this->browse(function (Browser $browser) use ($twoActivitiesUser, $cancelledUser) {
+            foreach (['dua-aktivitas' => $twoActivitiesUser, 'kegiatan-batal' => $cancelledUser] as $label => $candidate) {
+                // Langkah 1: Pop-up tidak dirender di Beranda, E-Learning, maupun Riwayat.
+                foreach (['/', '/e-learning', '/profil/riwayat/e-learning'] as $path) {
+                    $browser->loginAs($candidate)
+                        ->visit($path)
+                        ->assertMissing('@testimonial-prompt-modal');
+                }
+                $browser->shot("Aqeel/sprint_2/TC.Testimoni.004-step1-{$label}");
+
+                // Langkah 2: Bypass POST /testimoni langsung dari browser session.
+                $browser->visit('/');
+                $this->submitHiddenForm($browser, '/testimoni', 'POST', [
+                    'content' => 'Pengalaman belajar bersama AbisLulus sangat bermanfaat dan mudah dipahami.',
+                ]);
+
+                $browser->assertSee('Diperlukan minimal 3 riwayat aktivitas (E-Learning, kuis, atau kegiatan) untuk mengirim testimoni.')
+                    ->shot("Aqeel/sprint_2/TC.Testimoni.004-step2-{$label}");
+            }
         });
 
         $this->assertDatabaseCount('testimonials', 0);
@@ -253,7 +348,7 @@ class TestimonialTest extends DuskTestCase
             // Langkah 1: Kosong (0 karakter) -> validasi client-side langsung menolak.
             $browser->loginAs($user)
                 ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
+                ->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
                 ->clear('@testimonial-content-input')
                 ->click('@testimonial-submit-button')
                 ->waitForText('Isi testimoni wajib diisi.')
@@ -271,7 +366,7 @@ class TestimonialTest extends DuskTestCase
                 'content' => str_repeat('x', 501),
             ]);
 
-            $browser->waitUntil($this->testimonialModalShownJs(), 5)
+            $browser->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
                 ->assertSee('Isi testimoni maksimal 500 karakter.')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.005-step3');
         });
@@ -281,51 +376,54 @@ class TestimonialTest extends DuskTestCase
 
     /**
      * Case ID  : TC.Testimoni.006
-     * Test Case: Siklus tunda pop-up ('Nanti Saja') di aktivitas ke-5, tidak muncul di 6 & 7,
-     *            muncul lagi di 8 (5+3), dan berhenti permanen setelah submit.
+     * Test Case: Siklus tunda pop-up ('Nanti Saja') di aktivitas ke-3, tidak muncul di ke-4 & ke-5,
+     *            muncul lagi di ke-6 (3+3), dan berhenti permanen setelah submit.
+     * Expected : POST /testimoni/tunda menyimpan testimonial_prompt_dismissed_at_count = 3; pop-up tidak
+     *            muncul di 4 & 5; muncul kembali dengan "6 riwayat aktivitas"; setelah submit
+     *            dismissed_at_count direset ke NULL dan pop-up tidak muncul lagi (aktivitas 7..9).
      */
     public function test_tc_testimoni_006_siklus_tunda_nanti_saja_dan_reprompt_plus_3(): void
     {
         $user = $this->makeUser();
-        $this->seedCompletedVideos($user, 5);
+        $this->seedCompletedVideos($user, 3);
 
         $this->browse(function (Browser $browser) use ($user) {
-            // Langkah 1: Muncul di aktivitas ke-5 -> klik "Nanti Saja".
-            $browser->loginAs($user)
-                ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
-                ->assertSeeIn('@testimonial-prompt-modal', '5 riwayat aktivitas')
+            // Langkah 1: Muncul di aktivitas ke-3 -> klik "Nanti Saja".
+            $browser->loginAs($user)->visit('/');
+            $this->waitForTestimonialModalFullyShown($browser);
+            $browser->assertSeeIn('@testimonial-prompt-modal', '3 riwayat aktivitas')
                 ->click('@testimonial-dismiss-button')
                 ->waitUntilMissing('@testimonial-prompt-modal.show', 5)
-                ->pause(400)
+                // POST /testimoni/tunda dikirim asinkron (fetch) setelah modal tertutup: tunggu sampai tersimpan.
+                ->waitUsing(5, 100, fn () => $user->fresh()->testimonial_prompt_dismissed_at_count !== null)
                 ->shot('Aqeel/sprint_2/TC.Testimoni.006-step1');
 
-            $this->assertSame(5, $user->fresh()->testimonial_prompt_dismissed_at_count);
+            $this->assertSame(3, $user->fresh()->testimonial_prompt_dismissed_at_count);
 
-            // Langkah 2: Tambah aktivitas ke-6 dan ke-7 -> pop-up tidak muncul.
-            $this->seedCompletedVideos($user, 1); // total = 6
+            // Langkah 2: Tambah aktivitas ke-4 dan ke-5 -> pop-up tidak muncul (5 < 6).
+            $this->seedCompletedVideos($user, 1); // total = 4
             $browser->visit('/')->assertMissing('@testimonial-prompt-modal');
 
-            $this->seedCompletedQuizzes($user, 1); // total = 7
+            $this->seedCompletedQuizzes($user, 1); // total = 5
             $browser->visit('/')
                 ->assertMissing('@testimonial-prompt-modal')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.006-step2');
 
-            // Langkah 3: Tambah aktivitas ke-8 (5 + 3) -> pop-up muncul kembali.
-            $this->seedActiveEvents($user, 1); // total = 8
-            $browser->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
-                ->assertSeeIn('@testimonial-prompt-modal', '8 riwayat aktivitas')
+            // Langkah 3: Tambah aktivitas ke-6 (3 + 3) -> pop-up muncul kembali.
+            $this->seedActiveEvents($user, 1); // total = 6
+            $browser->visit('/');
+            $this->waitForTestimonialModalFullyShown($browser);
+            $browser->assertSeeIn('@testimonial-prompt-modal', '6 riwayat aktivitas')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.006-step3');
 
-            // Langkah 4: Submit testimoni valid -> berhenti permanen meski aktivitas bertambah (9..11).
+            // Langkah 4: Submit testimoni valid -> berhenti permanen meski aktivitas bertambah (7..9).
             $browser->type('@testimonial-content-input', 'AbisLulus sangat membantu persiapan kerja dan latihan wawancara saya!')
                 ->clickAndWaitForReload('@testimonial-submit-button')
                 ->assertSee('Terima kasih! Testimonimu berhasil dikirim dan menunggu kurasi Super Admin.');
 
             $this->assertNull($user->fresh()->testimonial_prompt_dismissed_at_count);
 
-            $this->seedCompletedVideos($user, 3); // total = 11
+            $this->seedCompletedVideos($user, 3); // total = 9
             $browser->visit('/')
                 ->assertMissing('@testimonial-prompt-modal')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.006-step4');
@@ -671,7 +769,7 @@ class TestimonialTest extends DuskTestCase
             // Langkah 1: 25 spasi -> dianggap kosong setelah trim.
             $browser->loginAs($userSpace)
                 ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
+                ->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
                 ->type('@testimonial-content-input', str_repeat(' ', 25))
                 ->click('@testimonial-submit-button')
                 ->waitForText('Isi testimoni wajib diisi.')
@@ -680,7 +778,7 @@ class TestimonialTest extends DuskTestCase
             // Langkah 2: Kirim payload XSS -> tidak pernah dieksekusi di Super Admin maupun Landing Page.
             $browser->loginAs($userXss)
                 ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
+                ->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
                 ->type('@testimonial-content-input', $xssPayload)
                 ->clickAndWaitForReload('@testimonial-submit-button')
                 ->assertSee('Terima kasih! Testimonimu berhasil dikirim dan menunggu kurasi Super Admin.');
@@ -690,7 +788,7 @@ class TestimonialTest extends DuskTestCase
             // Langkah 3: Kirim 300 huruf bersambung tanpa spasi.
             $browser->loginAs($userLongWord)
                 ->visit('/')
-                ->waitUntil($this->testimonialModalShownJs(), 5)
+                ->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
                 ->type('@testimonial-content-input', $longWord)
                 ->clickAndWaitForReload('@testimonial-submit-button')
                 ->assertSee('Terima kasih! Testimonimu berhasil dikirim dan menunggu kurasi Super Admin.');
@@ -789,6 +887,24 @@ class TestimonialTest extends DuskTestCase
         return "document.querySelector('[dusk=\"testimonial-prompt-modal\"]')?.classList.contains('show')";
     }
 
+    /**
+     * Modal tampil penuh: kelas "show" terpasang DAN animasi fade-in selesai (opacity 1).
+     */
+    private function testimonialModalFullyShownJs(): string
+    {
+        return $this->testimonialModalShownJs()
+            ." && getComputedStyle(document.querySelector('[dusk=\"testimonial-prompt-modal\"]')).opacity === '1'";
+    }
+
+    /**
+     * Tunggu pop-up testimoni tampil penuh (animasi fade-in selesai). Selama fade-in, teks modal
+     * belum dianggap terlihat oleh WebDriver dan Bootstrap mengabaikan klik tombol tutup.
+     */
+    private function waitForTestimonialModalFullyShown(Browser $browser): void
+    {
+        $browser->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150);
+    }
+
     private function seedCompletedVideos(User $user, int $count): void
     {
         foreach (range(1, $count) as $unused) {
@@ -830,82 +946,5 @@ class TestimonialTest extends DuskTestCase
                 'registered_at' => now(),
             ]);
         }
-    }
-
-    /**
-     * Kirim form tersembunyi (beserta token CSRF) langsung di browser agar redirect & flash session teruji end-to-end.
-     *
-     * @param  array<string, string>  $fields
-     */
-    private function submitHiddenForm(Browser $browser, string $action, string $method = 'POST', array $fields = []): void
-    {
-        $payload = json_encode([
-            'action' => $action,
-            'method' => strtoupper($method),
-            'fields' => $fields,
-        ], JSON_THROW_ON_ERROR);
-
-        $browser->waitForReload(function (Browser $b) use ($payload) {
-            $b->script(<<<JS
-                (function (cfg) {
-                    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                    const form = document.createElement('form');
-                    form.method = 'POST';
-                    form.action = cfg.action;
-                    const addInput = (name, value) => {
-                        const input = document.createElement('input');
-                        input.type = 'hidden';
-                        input.name = name;
-                        input.value = value;
-                        form.appendChild(input);
-                    };
-                    addInput('_token', token);
-                    if (cfg.method !== 'POST') {
-                        addInput('_method', cfg.method);
-                    }
-                    Object.entries(cfg.fields).forEach(([k, v]) => addInput(k, v));
-                    document.body.appendChild(form);
-                    form.submit();
-                })({$payload});
-            JS);
-        });
-    }
-
-    /**
-     * Eksekusi fetch() dari sesi browser aktif untuk memverifikasi status HTTP (mis. 403 Forbidden).
-     *
-     * @param  array<string, mixed>  $body
-     * @return array{status: int, body: string}
-     */
-    private function fetchStatus(Browser $browser, string $url, string $method = 'POST', array $body = []): array
-    {
-        $payload = json_encode([
-            'url' => $url,
-            'method' => strtoupper($method),
-            'body' => $body,
-        ], JSON_THROW_ON_ERROR);
-
-        $browser->script(<<<JS
-            window.__duskFetchResult = null;
-            (async function (cfg) {
-                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                const res = await fetch(cfg.url, {
-                    method: cfg.method,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': token,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: cfg.method === 'GET' ? undefined : JSON.stringify(cfg.body),
-                    credentials: 'same-origin',
-                });
-                window.__duskFetchResult = { status: res.status, body: await res.text() };
-            })({$payload});
-        JS);
-
-        $browser->waitUntil('window.__duskFetchResult !== null', 5);
-
-        return $browser->script('return window.__duskFetchResult;')[0];
     }
 }

@@ -19,6 +19,7 @@ use Tests\DuskTestCase;
  */
 #[Group('aqeel')]
 #[Group('sprint_2')]
+#[Group('sprint2')]
 class RecommendedMaterialTest extends DuskTestCase
 {
     use CreatesTestUsers, DatabaseMigrations;
@@ -622,7 +623,8 @@ class RecommendedMaterialTest extends DuskTestCase
     private function materialWithRatings(string $title, array $scores, array $attributes = []): LearningMaterial
     {
         $question = RatingQuestion::activeConfig();
-        $material = LearningMaterial::factory()->create(['title' => $title, 'is_published' => true] + $attributes);
+        // $attributes harus menimpa default (mis. ['is_published' => false]); operator "+" justru mempertahankan default.
+        $material = LearningMaterial::factory()->create(array_merge(['title' => $title, 'is_published' => true], $attributes));
 
         foreach ($scores as $score) {
             /** @var RatingOption $option */

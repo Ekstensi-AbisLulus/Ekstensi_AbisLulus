@@ -315,14 +315,29 @@ class QuizIndexShowTest extends TestCase
             ->assertDontSee('Buat kuis');
     }
 
-    public function test_other_admin_sees_quiz_title_without_link_on_material_detail(): void
+    public function test_material_owner_sees_quiz_title_without_link_when_quiz_created_by_super_admin(): void
     {
-        $quiz = $this->quiz($this->admin, ['title' => 'Kuis Menyusun CV', 'material_id' => $this->material->id]);
+        // Super Admin boleh membuat kuis pada materi milik Admin (TC.QuizCreate.001). Pemilik materi boleh
+        // membuka detail materinya, tetapi tidak boleh membuka kuis buatan Super Admin (QuizPolicy::view).
+        $quiz = $this->quiz(User::factory()->superAdmin()->create(), [
+            'title' => 'Kuis Menyusun CV',
+            'material_id' => $this->material->id,
+        ]);
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->actingAs($this->admin)
             ->get(route('admin.materials.show', $this->material))
             ->assertOk()
             ->assertSee('Kuis Menyusun CV')
             ->assertDontSee(route('admin.quizzes.show', $quiz), false);
+    }
+
+    public function test_other_admin_cannot_open_material_detail_owned_by_another_admin(): void
+    {
+        $this->quiz($this->admin, ['title' => 'Kuis Menyusun CV', 'material_id' => $this->material->id]);
+
+        // Detail materi admin hanya untuk pemilik atau Super Admin (LearningMaterialPolicy::view, TC.Rekomendasi.006).
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('admin.materials.show', $this->material))
+            ->assertForbidden();
     }
 }

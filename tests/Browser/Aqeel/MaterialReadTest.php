@@ -81,7 +81,7 @@ class MaterialReadTest extends DuskTestCase
                 ->assertSeeIn('@description', 'Panduan lengkap menjawab pertanyaan wawancara HRD dengan metode STAR.')
                 ->assertAttribute('@thumbnail', 'src', 'https://example.com/images/wawancara.jpg')
                 ->assertSeeIn('@summary', '4.5')
-                ->assertSeeIn('@summary', '(2 ulasan)')
+                ->assertSeeIn('@summary', '(2 rating)')
                 ->assertSeeIn('@summary', '1 kuis')
                 ->shot('Aqeel/TC.Material.008-step2');
         });
@@ -202,11 +202,13 @@ class MaterialReadTest extends DuskTestCase
                 ->assertSeeIn('@meta', 'Mentor Aqeel')
                 ->assertSeeIn('@meta', $interview->created_at->format('d M Y'))
                 ->assertSeeIn('@meta', '5.0')
-                ->assertSeeIn('@meta', '(1 ulasan)')
+                ->assertSeeIn('@meta', '(1 rating)')
                 ->assertSeeIn('@quiz-button', 'Mulai Kuis')
                 ->assertSeeIn('@description', 'Cara menjawab pertanyaan interview dengan percaya diri.')
+                ->assertSeeIn('@reviews', 'Rating Pengguna')
                 ->assertSeeIn('@reviews', 'Peserta Uji')
-                ->assertSeeIn('@reviews', 'Sangat membantu persiapan interview.')
+                // Sejak rating rekomendasi Sprint 2 (TC.Rating.015) isi ulasan teks tidak lagi ditampilkan.
+                ->assertDontSeeIn('@reviews', 'Sangat membantu persiapan interview.')
                 ->shot('Aqeel/TC.Material.011-step3');
 
             // Langkah 1 (User biasa): materi draf tetap tersembunyi.
