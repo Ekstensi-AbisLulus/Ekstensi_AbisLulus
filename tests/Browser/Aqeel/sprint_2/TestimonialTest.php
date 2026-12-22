@@ -2,6 +2,7 @@
 
 namespace Tests\Browser\Aqeel\sprint_2;
 
+use App\Enums\EducationLevel;
 use App\Enums\EventStatus;
 use App\Enums\RegistrationStatus;
 use App\Models\CareerEvent;
@@ -361,6 +362,17 @@ class TestimonialTest extends DuskTestCase
                 ->waitForText('Isi testimoni minimal 20 karakter.')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.005-step2');
 
+            // Langkah 1 & 2 (bypass ke server): StoreTestimonialRequest menolak dengan pesan yang sama.
+            $this->submitHiddenForm($browser, '/testimoni', 'POST', ['content' => '']);
+            $browser->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
+                ->assertSeeIn('@testimonial-prompt-modal', 'Isi testimoni wajib diisi.')
+                ->shot('Aqeel/sprint_2/TC.Testimoni.005-step1-server');
+
+            $this->submitHiddenForm($browser, '/testimoni', 'POST', ['content' => $shortEssay]);
+            $browser->waitUntil($this->testimonialModalFullyShownJs(), 5)->pause(150)
+                ->assertSeeIn('@testimonial-prompt-modal', 'Isi testimoni minimal 20 karakter.')
+                ->shot('Aqeel/sprint_2/TC.Testimoni.005-step2-server');
+
             // Langkah 3: Bypass maxlength & kirim tepat 501 karakter ke server.
             $this->submitHiddenForm($browser, '/testimoni', 'POST', [
                 'content' => str_repeat('x', 501),
@@ -584,12 +596,32 @@ class TestimonialTest extends DuskTestCase
                 ->assertDontSee('Peserta Uji 11')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.009-step1-search');
 
+            // Pencarian berdasarkan nama pengguna.
+            $browser->clear('@testimonial-search-input')
+                ->type('@testimonial-search-input', 'Siti')
+                ->clickAndWaitForReload('@testimonial-filter-submit')
+                ->assertQueryStringHas('search', 'Siti')
+                ->assertSee('Siti Nurhaliza')
+                ->assertDontSee('Peserta Uji 2')
+                ->shot('Aqeel/sprint_2/TC.Testimoni.009-step1-search-nama');
+
             // Filter "Belum / Disembunyikan" menjaga query string.
             $browser->visit('/super-admin/testimonials')
                 ->select('@testimonial-visibility-filter', 'hidden')
                 ->clickAndWaitForReload('@testimonial-filter-submit')
                 ->assertQueryStringHas('visibility', 'hidden')
                 ->assertVisible('@pagination');
+
+            // Paginasi 10 item per halaman dan query visibilitas tetap terbawa ke halaman 2.
+            $page2 = $browser->script(<<<'JS'
+                const link = Array.from(document.querySelectorAll('[dusk="pagination"] a[href*="page=2"]')).find((a) => a.offsetParent !== null);
+                return link ? link.href : '';
+            JS)[0];
+            $this->assertStringContainsString('visibility=hidden', $page2);
+            $browser->visit($page2)
+                ->assertQueryStringHas('visibility', 'hidden')
+                ->assertQueryStringHas('page', '2')
+                ->shot('Aqeel/sprint_2/TC.Testimoni.009-step1-filter-hal2');
 
             // Langkah 2: Pilih tepat 10 testimoni secara bertahap untuk tampil di Landing Page.
             $tenToActivate = $testimonials->sortByDesc('id')->take(10)->values();
@@ -670,6 +702,8 @@ class TestimonialTest extends DuskTestCase
      * Case ID  : TC.Testimoni.011
      * Test Case: Tampilan section Testimoni di Landing Page untuk 0 (empty state),
      *            1–3 (single slide tanpa navigasi), dan 4–10 (slider multi-kartu responsif).
+     * Catatan  : Desktop/tablet/mobile diuji dengan mengubah ukuran jendela browser (1280, 820, 390 px), bukan
+     *            perangkat fisik.
      */
     public function test_tc_testimoni_011_tampilan_landing_page_empty_single_dan_carousel(): void
     {
@@ -686,8 +720,10 @@ class TestimonialTest extends DuskTestCase
 
             // Langkah 2: 3 testimoni aktif -> 1 slide tanpa kontrol Prev/Next.
             foreach (range(1, 3) as $i) {
+                // Alumni Slide 1 tanpa jenjang/institusi -> subjudul fallback 'Pengguna AbisLulus'.
+                $profile = $i === 1 ? $this->emptyProfile() : ['education_level' => EducationLevel::cases()[0], 'institution' => "Kampus Slide {$i}"];
                 Testimonial::create([
-                    'user_id' => $this->makeUser(['name' => "Alumni Slide {$i}"])->id,
+                    'user_id' => $this->makeUser(['name' => "Alumni Slide {$i}"], $profile)->id,
                     'testimonial_question_id' => $question->id,
                     'content' => "Testimoni bermanfaat ke-{$i} dari pengguna AbisLulus.",
                     'is_visible' => true,
@@ -705,6 +741,23 @@ class TestimonialTest extends DuskTestCase
                 ->shot('Aqeel/sprint_2/TC.Testimoni.011-step2-single');
 
             $this->assertSame(3, count($browser->elements('[dusk="landing-testimonial-card"]')));
+
+            // Isi kartu: nama, subjudul (jenjang · institusi atau fallback), avatar, kutipan, tanpa bintang.
+            $cards = $browser->script(<<<'JS'
+                return Array.from(document.querySelectorAll('[dusk="landing-testimonial-card"]')).map((card) => ({
+                    text: card.innerText,
+                    avatar: card.querySelector('img, [class*="avatar"]') !== null,
+                    stars: card.querySelectorAll('.bi-star, .bi-star-fill, .bi-star-half').length,
+                }));
+            JS)[0];
+            foreach ($cards as $card) {
+                $this->assertTrue($card['avatar'], 'Setiap kartu testimoni harus menampilkan avatar.');
+                $this->assertSame(0, $card['stars'], 'Kartu testimoni tidak boleh menampilkan rating bintang.');
+            }
+            $byName = collect($cards)->keyBy(fn ($c) => collect(['Alumni Slide 1', 'Alumni Slide 2', 'Alumni Slide 3'])->first(fn ($n) => str_contains($c['text'], $n)));
+            $this->assertStringContainsString('Pengguna AbisLulus', $byName['Alumni Slide 1']['text']);
+            $this->assertStringContainsString('Kampus Slide 2', $byName['Alumni Slide 2']['text']);
+            $this->assertStringContainsString('Testimoni bermanfaat ke-2', $byName['Alumni Slide 2']['text']);
 
             // Langkah 3: Tambah 4 lagi (total 7 testimoni = 3 slide: 3 + 3 + 1) -> kontrol aktif & responsif.
             foreach (range(4, 7) as $i) {
@@ -731,14 +784,37 @@ class TestimonialTest extends DuskTestCase
                 ->waitUntil("document.querySelector('[dusk=\"testimonial-slide-1\"]')?.classList.contains('active')", 5)
                 ->shot('Aqeel/sprint_2/TC.Testimoni.011-step3-desktop');
 
+            // Prev -> kembali ke slide pertama; indikator ke-3 -> slide ketiga.
+            // Autoplay (7 detik) dimatikan dulu agar perpindahan otomatis tidak bertabrakan dengan klik test.
+            $browser->script(<<<'JS'
+                const carousel = window.bootstrap.Carousel.getOrCreateInstance(document.querySelector('[dusk="testimonial-carousel"]'));
+                carousel._config.ride = false;
+                carousel._config.interval = false;
+                carousel.pause();
+            JS);
+            $this->waitCarouselIdle($browser);
+            $browser->click('@testimonial-prev')
+                ->waitUntil("document.querySelector('[dusk=\"testimonial-slide-0\"]')?.classList.contains('active')", 5);
+            $this->waitCarouselIdle($browser);
+            $this->assertSame(3, count($browser->elements('[dusk="testimonial-carousel-controls"] [data-bs-slide-to]')));
+            $browser->click('[dusk="testimonial-carousel-controls"] [data-bs-slide-to="2"]')
+                ->waitUntil("document.querySelector('[dusk=\"testimonial-slide-2\"]')?.classList.contains('active')", 5)
+                ->shot('Aqeel/sprint_2/TC.Testimoni.011-step3-indikator');
+            $this->waitCarouselIdle($browser);
+
+            // 3 kartu per baris di desktop.
+            $browser->visit('/');
+            $this->assertSame(3, $this->cardsInFirstRowOfActiveSlide($browser));
+
             // Cek tampilan tablet & mobile tanpa horizontal overflow.
-            foreach (['tablet' => [768, 900], 'mobile' => [390, 844]] as $label => [$width, $height]) {
+            foreach (['tablet' => [820, 1180], 'mobile' => [390, 844]] as $label => [$width, $height]) {
                 $browser->resize($width, $height)
                     ->visit('/')
                     ->assertVisible('@testimonial-carousel-controls');
 
                 $overflow = $browser->script('return document.documentElement.scrollWidth > window.innerWidth + 1;')[0];
                 $this->assertFalse($overflow, "Landing page tidak boleh overflow pada viewport {$label}.");
+                $this->assertSame($label === 'tablet' ? 2 : 1, $this->cardsInFirstRowOfActiveSlide($browser), "Jumlah kolom kartu pada viewport {$label}.");
                 $browser->shot("Aqeel/sprint_2/TC.Testimoni.011-step3-{$label}");
             }
 
@@ -826,11 +902,11 @@ class TestimonialTest extends DuskTestCase
     /**
      * Case ID  : TC.Testimoni.013
      * Test Case: Konflik pop-up Testimoni vs Mandatory Rating (Testimoni mengalah) &
-     *            submit invalid saat aktivitas < 5 tidak memicu pop-up muncul.
+     *            submit invalid saat aktivitas < 3 tidak memicu pop-up muncul.
      */
     public function test_tc_testimoni_013_konflik_mandatory_rating_dan_submit_invalid_under_threshold(): void
     {
-        // User A: >= 5 aktivitas sekaligus lulus kuis (mandatory_rating aktif).
+        // User A: >= 3 aktivitas sekaligus lulus kuis (mandatory_rating aktif).
         $userA = $this->makeUser(['name' => 'User Konflik Modal']);
         $this->seedCompletedVideos($userA, 4);
 
@@ -857,7 +933,7 @@ class TestimonialTest extends DuskTestCase
 
         $this->assertGreaterThanOrEqual(5, $userA->completedActivityCount());
 
-        // User B: baru 2 aktivitas (< 5).
+        // User B: baru 2 aktivitas (< 3).
         $userB = $this->makeUser(['name' => 'User Dua Aktivitas']);
         $this->seedCompletedVideos($userB, 2);
 
@@ -869,9 +945,16 @@ class TestimonialTest extends DuskTestCase
                 ->assertMissing('@testimonial-prompt-modal')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.013-step1');
 
-            // Langkah 2: User B (2 aktivitas) kirim POST /testimoni dengan 'abc' -> modal tetap tidak muncul.
+            // Langkah 2: User B (2 aktivitas) kirim POST /testimoni dengan 'abc' -> validasi panjang teks menolak,
+            // modal tetap tidak muncul.
+            // Sesi User A (berisi penanda mandatory rating) dibuang dulu, seperti pengguna lain di perangkat lain.
+            $browser->driver->manage()->deleteAllCookies();
             $browser->loginAs($userB)
                 ->visit('/');
+
+            $jsonRes = $this->fetchJson($browser, '/testimoni', 'POST', ['content' => 'abc']);
+            $this->assertSame(422, $jsonRes['status']);
+            $this->assertContains('Isi testimoni minimal 20 karakter.', $jsonRes['json']['errors']['content'] ?? []);
 
             $this->submitHiddenForm($browser, '/testimoni', 'POST', [
                 'content' => 'abc',
@@ -880,6 +963,28 @@ class TestimonialTest extends DuskTestCase
             $browser->assertMissing('@testimonial-prompt-modal')
                 ->shot('Aqeel/sprint_2/TC.Testimoni.013-step2');
         });
+    }
+
+    /**
+     * Tunggu transisi slide carousel testimoni selesai (Bootstrap mengabaikan klik selama transisi).
+     */
+    private function waitCarouselIdle(Browser $browser): void
+    {
+        $browser->waitUntil("document.querySelector('[dusk=\"testimonial-carousel\"] .carousel-item-next, [dusk=\"testimonial-carousel\"] .carousel-item-prev') === null", 5)
+            ->pause(400);
+    }
+
+    /**
+     * Jumlah kartu yang berada di baris pertama slide aktif (3 desktop, 2 tablet, 1 mobile).
+     */
+    private function cardsInFirstRowOfActiveSlide(Browser $browser): int
+    {
+        return (int) $browser->script(<<<'JS'
+            const cards = Array.from(document.querySelectorAll('[dusk="testimonial-carousel"] .carousel-item.active [dusk="landing-testimonial-card"]'));
+            if (cards.length === 0) { return 0; }
+            const top = Math.round(cards[0].getBoundingClientRect().top);
+            return cards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - top) <= 2).length;
+        JS)[0];
     }
 
     private function testimonialModalShownJs(): string
