@@ -143,10 +143,13 @@
                     <div data-option-list>
                         @foreach ($question['options'] as $j => $option)
                             <div class="mb-2" data-option>
+                                <label class="visually-hidden" for="question-{{ $i }}-option-{{ $j }}-text" data-option-text-label>Soal {{ $i + 1 }} opsi {{ chr(65 + $j) }}</label>
+                                <label class="visually-hidden" for="question-{{ $i }}-option-{{ $j }}-correct" data-option-correct-label>Tandai opsi {{ chr(65 + $j) }} sebagai jawaban benar</label>
                                 <div class="input-group">
                                     <span class="input-group-text" data-option-letter>{{ chr(65 + $j) }}</span>
                                     <input
                                         type="text"
+                                        id="question-{{ $i }}-option-{{ $j }}-text"
                                         name="questions[{{ $i }}][options][{{ $j }}][text]"
                                         value="{{ $option['text'] }}"
                                         maxlength="500"
@@ -160,6 +163,7 @@
                                         <input
                                             class="form-check-input mt-0"
                                             type="radio"
+                                            id="question-{{ $i }}-option-{{ $j }}-correct"
                                             name="questions[{{ $i }}][correct]" value="{{ $j }}" @checked(is_numeric($question['correct']) && (int) $question['correct'] === $j)
                                             aria-label="Tandai opsi {{ chr(65 + $j) }} sebagai jawaban benar"
                                             title="Jawaban benar"
@@ -201,12 +205,12 @@
     <div class="card border mb-3" data-question>
         <div class="card-body">
             <div class="d-flex align-items-center justify-content-between mb-2">
-                <label class="form-label fw-semibold mb-0" data-question-label>Soal</label>
+                <label class="form-label fw-semibold mb-0" for="question-__Q__-text" data-question-label>Soal</label>
                 <button type="button" class="btn btn-sm btn-outline-danger" data-action="remove-question">
                     <i class="bi bi-trash me-1" aria-hidden="true"></i>Hapus Soal
                 </button>
             </div>
-            <textarea rows="2" maxlength="1000" placeholder="Tulis pertanyaan..." data-field="question-text" class="form-control"></textarea>
+            <textarea id="question-__Q__-text" rows="2" maxlength="1000" placeholder="Tulis pertanyaan..." data-field="question-text" class="form-control"></textarea>
             <div class="mt-3">
                 <div class="d-flex justify-content-between small text-secondary mb-1">
                     <span>Opsi jawaban</span>
@@ -223,11 +227,13 @@
 
 <template id="optionTemplate">
     <div class="mb-2" data-option>
+        <label class="visually-hidden" for="question-__Q__-option-__O__-text" data-option-text-label>Teks opsi</label>
+        <label class="visually-hidden" for="question-__Q__-option-__O__-correct" data-option-correct-label>Jawaban benar</label>
         <div class="input-group">
             <span class="input-group-text" data-option-letter>A</span>
-            <input type="text" maxlength="500" placeholder="Teks opsi" data-field="option-text" class="form-control">
+            <input type="text" id="question-__Q__-option-__O__-text" maxlength="500" placeholder="Teks opsi" data-field="option-text" class="form-control">
             <div class="input-group-text">
-                <input class="form-check-input mt-0" type="radio" title="Jawaban benar" data-field="correct">
+                <input class="form-check-input mt-0" type="radio" id="question-__Q__-option-__O__-correct" title="Jawaban benar" data-field="correct">
             </div>
             <button type="button" class="btn btn-outline-secondary" data-action="remove-option" aria-label="Hapus opsi" title="Hapus opsi">
                 <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -293,10 +299,21 @@
                         const input = option.querySelector('[data-field="option-text"]');
                         const radio = option.querySelector('[data-field="correct"]');
 
+                        const inputId = 'question-' + i + '-option-' + j + '-text';
+                        const radioId = 'question-' + i + '-option-' + j + '-correct';
+                        const inputLabel = option.querySelector('[data-option-text-label]');
+                        const radioLabel = option.querySelector('[data-option-correct-label]');
+
                         option.querySelector('[data-option-letter]').textContent = letter;
+                        input.id = inputId;
                         input.name = 'questions[' + i + '][options][' + j + '][text]';
                         input.setAttribute('aria-label', 'Soal ' + (i + 1) + ' opsi ' + letter);
                         input.setAttribute('dusk', 'question-' + i + '-option-' + j);
+                        inputLabel.setAttribute('for', inputId);
+                        inputLabel.textContent = 'Soal ' + (i + 1) + ' opsi ' + letter;
+                        radio.id = radioId;
+                        radioLabel.setAttribute('for', radioId);
+                        radioLabel.textContent = 'Tandai opsi ' + letter + ' sebagai jawaban benar';
                         radio.name = 'questions[' + i + '][correct]';
                         radio.value = j;
                         radio.setAttribute('aria-label', 'Tandai opsi ' + letter + ' sebagai jawaban benar');

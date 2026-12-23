@@ -12,6 +12,14 @@ window.bootstrap = bootstrap;
 // Tooltip Bootstrap (mis. tombol "Segera tersedia" di riwayat admin).
 document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => new bootstrap.Tooltip(el));
 
+// Tombol aria-disabled tetap bisa difokus (untuk tooltip), tetapi aksinya dicegah.
+document.addEventListener('click', (event) => {
+    if (event.target.closest('button[aria-disabled="true"]')) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+}, true);
+
 // Pop-up modal rating materi (wajib, otomatis terbuka, atau otomatis muncul setelah meninjau hasil kuis hingga akhir).
 document.querySelectorAll('[data-mandatory-modal="true"], [data-auto-open-modal="true"], [data-open-on-scroll-end="true"]').forEach((el) => {
     const isMandatory = el.getAttribute('data-mandatory-modal') === 'true';

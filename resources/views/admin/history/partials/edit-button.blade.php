@@ -9,9 +9,9 @@
         <i class="bi bi-pencil-square" aria-hidden="true"></i>
     </a>
 @else
-    <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-title="Segera tersedia">
-        <button type="button" class="btn-icon btn-icon-edit opacity-50" disabled aria-label="Edit {{ $label }} (segera tersedia)">
-            <i class="bi bi-pencil-square" aria-hidden="true"></i>
-        </button>
-    </span>
+    {{-- aria-disabled (bukan atribut disabled) agar tombol tetap bisa difokus/di-hover dan tooltip muncul; klik dicegah di app.js. --}}
+    <button type="button" class="btn-icon btn-icon-edit opacity-50 disabled" aria-disabled="true"
+        data-bs-toggle="tooltip" data-bs-title="Segera tersedia" aria-label="Edit {{ $label }} (segera tersedia)">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i>
+    </button>
 @endif

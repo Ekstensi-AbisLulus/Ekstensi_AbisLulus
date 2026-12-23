@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
     @include('partials.head')
+    <title>@yield('title', 'Beranda') · AbisLulus</title>
 </head>
 <body class="d-flex flex-column min-vh-100">
     @php

@@ -2,15 +2,19 @@ const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 function slugifyTitle(value) {
-    const slug = value
+    let slug = value
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9\s-]/g, '')
         .trim()
         .replace(/[\s-]+/g, '-')
-        .slice(0, 200)
-        .replace(/-+$/g, '');
+        .slice(0, 200);
+
+    // Buang "-" di ujung tanpa regex agar tidak terjadi backtracking super-linear.
+    while (slug.endsWith('-')) {
+        slug = slug.slice(0, -1);
+    }
 
     return slug || 'artikel';
 }

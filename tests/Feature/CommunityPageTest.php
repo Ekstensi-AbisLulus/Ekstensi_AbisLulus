@@ -12,6 +12,7 @@ use App\Models\LearningMaterial;
 use App\Models\User;
 use App\Models\UserProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -179,7 +180,7 @@ class CommunityPageTest extends TestCase
         UserProfile::factory()->for($admin)->create(array_merge([
             'organization_type' => $type,
             'organization_name' => $organizationName,
-            'join_url' => $type === OrganizationType::Community ? 'https://chat.whatsapp.com/'.md5($organizationName) : null,
+            'join_url' => $type === OrganizationType::Community ? 'https://chat.whatsapp.com/'.Str::slug($organizationName) : null,
         ], $profile));
 
         return $admin;

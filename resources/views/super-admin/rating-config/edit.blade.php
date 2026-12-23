@@ -128,9 +128,10 @@
 
                                 <div class="row g-2 align-items-start">
                                     <div class="col-4 col-sm-2">
-                                        <label class="form-label small fw-semibold mb-1" data-label="score">Skala</label>
+                                        <label class="form-label small fw-semibold mb-1" for="option-{{ $index }}-score" data-label="score">Skala</label>
                                         <input
                                             type="number"
+                                            id="option-{{ $index }}-score"
                                             name="options[{{ $index }}][score]"
                                             value="{{ $option['score'] ?? ($index + 1) }}"
                                             min="{{ \App\Http\Requests\SuperAdmin\UpdateRatingQuestionRequest::MIN_SCORE }}"
@@ -145,9 +146,10 @@
                                     </div>
 
                                     <div class="col-8 col-sm-6">
-                                        <label class="form-label small fw-semibold mb-1" data-label="label">Label Jawaban</label>
+                                        <label class="form-label small fw-semibold mb-1" for="option-{{ $index }}-label" data-label="label">Label Jawaban</label>
                                         <input
                                             type="text"
+                                            id="option-{{ $index }}-label"
                                             name="options[{{ $index }}][label]"
                                             value="{{ $option['label'] ?? '' }}"
                                             maxlength="150"
@@ -247,9 +249,10 @@
 
             <div class="row g-2 align-items-start">
                 <div class="col-4 col-sm-2">
-                    <label class="form-label small fw-semibold mb-1" data-label="score">Skala</label>
+                    <label class="form-label small fw-semibold mb-1" for="option-__INDEX__-score" data-label="score">Skala</label>
                     <input
                         type="number"
+                        id="option-__INDEX__-score"
                         min="{{ \App\Http\Requests\SuperAdmin\UpdateRatingQuestionRequest::MIN_SCORE }}"
                         max="{{ \App\Http\Requests\SuperAdmin\UpdateRatingQuestionRequest::MAX_SCORE }}"
                         required
@@ -259,9 +262,10 @@
                 </div>
 
                 <div class="col-8 col-sm-6">
-                    <label class="form-label small fw-semibold mb-1" data-label="label">Label Jawaban</label>
+                    <label class="form-label small fw-semibold mb-1" for="option-__INDEX__-label" data-label="label">Label Jawaban</label>
                     <input
                         type="text"
+                        id="option-__INDEX__-label"
                         maxlength="150"
                         required
                         placeholder="Masukkan label opsi jawaban"
@@ -276,9 +280,10 @@
                             class="form-check-input"
                             type="radio"
                             name="top_recommendation_index"
+                            id="top-option-__INDEX__"
                             data-field="top"
                         >
-                        <label class="form-check-label small" data-label="top">
+                        <label class="form-check-label small" for="top-option-__INDEX__" data-label="top">
                             Rekomendasi tertinggi
                         </label>
                     </div>
@@ -336,11 +341,21 @@
                     const labelInput = row.querySelector('[data-field="label"]');
                     const topInput = row.querySelector('[data-field="top"]');
                     const topLabel = row.querySelector('[data-label="top"]');
+                    const scoreLabel = row.querySelector('[data-label="score"]');
+                    const labelLabel = row.querySelector('[data-label="label"]');
                     const removeButton = row.querySelector('[data-remove-option]');
 
                     if (idInput) idInput.name = `options[${index}][id]`;
-                    if (scoreInput) scoreInput.name = `options[${index}][score]`;
-                    if (labelInput) labelInput.name = `options[${index}][label]`;
+                    if (scoreInput) {
+                        scoreInput.name = `options[${index}][score]`;
+                        scoreInput.id = `option-${index}-score`;
+                    }
+                    if (labelInput) {
+                        labelInput.name = `options[${index}][label]`;
+                        labelInput.id = `option-${index}-label`;
+                    }
+                    if (scoreLabel) scoreLabel.setAttribute('for', `option-${index}-score`);
+                    if (labelLabel) labelLabel.setAttribute('for', `option-${index}-label`);
 
                     if (topInput) {
                         topInput.value = String(index);
