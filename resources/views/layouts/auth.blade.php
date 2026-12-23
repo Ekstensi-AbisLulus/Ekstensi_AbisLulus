@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
     @include('partials.head')
+    <title>@yield('title', 'Beranda') · AbisLulus</title>
 </head>
 <body class="auth-page">
     <div class="row g-0 min-vh-100">
