@@ -11,9 +11,11 @@
                 Kelola materi video E-Learning. Hanya materi berstatus <strong>Dipublikasikan</strong> yang tampil untuk pengguna.
             </p>
         </div>
-        <a href="{{ route('admin.materials.create') }}" class="btn btn-primary align-self-start align-self-md-center" dusk="create-button">
-            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Materi Baru
-        </a>
+        @can('create', App\Models\LearningMaterial::class)
+            <a href="{{ route('admin.materials.create') }}" class="btn btn-primary align-self-start align-self-md-center" dusk="create-button">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Materi Baru
+            </a>
+        @endcan
     </div>
 
     <div class="card p-3 p-md-4 mb-4">
@@ -65,9 +67,11 @@
                 @else
                     <h3 class="h6 fw-semibold text-body mb-1">Belum ada materi pembelajaran</h3>
                     <p class="small mb-3">Tambahkan materi pembelajaran video pertama untuk mulai ditampilkan di halaman E-Learning.</p>
-                    <a href="{{ route('admin.materials.create') }}" class="btn btn-primary">
-                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Materi Baru
-                    </a>
+                    @can('create', App\Models\LearningMaterial::class)
+                        <a href="{{ route('admin.materials.create') }}" class="btn btn-primary">
+                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Materi Baru
+                        </a>
+                    @endcan
                 @endif
             </div>
         @else

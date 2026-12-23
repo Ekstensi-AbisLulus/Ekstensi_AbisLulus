@@ -62,11 +62,10 @@ class MaterialCourseTest extends TestCase
             ->assertDontSee('Kursus Admin Lain')
             ->assertDontSee('Buat kursus dulu.');
 
+        // Super Admin view-only: tidak dapat membuka form tambah materi.
         $this->actingAs(User::factory()->superAdmin()->create())
             ->get(route('admin.materials.create'))
-            ->assertOk()
-            ->assertSee('Kursus Milikku')
-            ->assertSee('Kursus Admin Lain (Draf)');
+            ->assertForbidden();
     }
 
     public function test_course_is_required_when_creating_material(): void
@@ -99,16 +98,16 @@ class MaterialCourseTest extends TestCase
         $this->assertDatabaseCount('learning_materials', 0);
     }
 
-    public function test_super_admin_can_put_material_into_any_course(): void
+    public function test_super_admin_cannot_create_material(): void
     {
         $course = Course::factory()->create();
         $superAdmin = User::factory()->superAdmin()->create();
 
         $this->actingAs($superAdmin)
             ->post(route('admin.materials.store'), $this->payload($course))
-            ->assertRedirect(route('admin.materials.index'));
+            ->assertForbidden();
 
-        $this->assertDatabaseHas('learning_materials', ['course_id' => $course->id, 'admin_id' => $superAdmin->id]);
+        $this->assertDatabaseMissing('learning_materials', ['course_id' => $course->id]);
     }
 
     public function test_duration_is_converted_and_empty_sort_order_goes_last(): void

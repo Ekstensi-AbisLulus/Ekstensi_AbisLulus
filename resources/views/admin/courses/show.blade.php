@@ -58,9 +58,11 @@
                         <h3 class="h6 fw-bold mb-0">Video dalam Kursus ({{ $course->materials_count }})</h3>
                         <p class="small text-secondary mb-0 mt-1">Ringkasan dan rincian rating rekomendasi pengguna untuk setiap materi video.</p>
                     </div>
-                    <a href="{{ route('admin.materials.create', ['course' => $course->id]) }}" class="btn btn-sm btn-primary flex-shrink-0">
-                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Materi
-                    </a>
+                    @can('create', App\Models\LearningMaterial::class)
+                        <a href="{{ route('admin.materials.create', ['course' => $course->id]) }}" class="btn btn-sm btn-primary flex-shrink-0">
+                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Materi
+                        </a>
+                    @endcan
                 </div>
                 @if ($course->materials->isEmpty())
                     <div class="p-4 text-center text-secondary small">Belum ada video di kursus ini.</div>

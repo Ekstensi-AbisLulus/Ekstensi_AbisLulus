@@ -220,7 +220,7 @@ class EventDeleteTest extends TestCase
             ->assertSee('dusk="deleteEventModal-confirm"', false);
     }
 
-    public function test_other_admin_forbidden_and_super_admin_allowed(): void
+    public function test_other_admin_and_super_admin_forbidden(): void
     {
         $owner = User::factory()->admin()->create();
         $otherAdmin = User::factory()->admin()->create();
@@ -230,8 +230,8 @@ class EventDeleteTest extends TestCase
         $this->deleteAs($otherAdmin, $event)->assertForbidden();
         $this->assertNotSoftDeleted($event);
 
-        $this->deleteAs($superAdmin, $event)->assertRedirect(route('admin.events.index'));
-        $this->assertSoftDeleted($event);
+        $this->deleteAs($superAdmin, $event)->assertForbidden();
+        $this->assertNotSoftDeleted($event);
     }
 
     public function test_regular_user_forbidden_and_guest_redirected(): void

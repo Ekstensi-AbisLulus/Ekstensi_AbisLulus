@@ -17,12 +17,15 @@ class CareerEventPolicy
 
     public function view(User $user, CareerEvent $event): bool
     {
-        return $this->owns($user, $event);
+        return $user->isSuperAdmin() || $this->owns($user, $event);
     }
 
+    /**
+     * Super Admin hanya dapat melihat (view-only); tambah, ubah, dan hapus khusus Admin pemilik konten.
+     */
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isSuperAdmin();
+        return $user->isAdmin();
     }
 
     public function update(User $user, CareerEvent $event): bool
@@ -37,6 +40,6 @@ class CareerEventPolicy
 
     private function owns(User $user, CareerEvent $event): bool
     {
-        return $user->isSuperAdmin() || ($user->isAdmin() && $event->admin_id === $user->id);
+        return $user->isAdmin() && $event->admin_id === $user->id;
     }
 }

@@ -376,7 +376,7 @@ class QuizUpdateTest extends TestCase
 
     // --- Akses ---
 
-    public function test_other_admin_is_forbidden_and_super_admin_is_allowed(): void
+    public function test_other_admin_and_super_admin_are_forbidden(): void
     {
         $other = User::factory()->admin()->create();
 
@@ -385,9 +385,10 @@ class QuizUpdateTest extends TestCase
         $this->assertSame('Kuis Lama', $this->quiz->fresh()->title);
 
         $superAdmin = User::factory()->superAdmin()->create();
-        $this->actingAs($superAdmin)->get(route('admin.quizzes.edit', $this->quiz))->assertOk();
-        $this->update(['title' => 'Diubah Super Admin'] + $this->currentPayload(), $superAdmin)->assertSessionHasNoErrors();
-        $this->assertSame('Diubah Super Admin', $this->quiz->fresh()->title);
+        $this->actingAs($superAdmin)->get(route('admin.quizzes.show', $this->quiz))->assertOk();
+        $this->actingAs($superAdmin)->get(route('admin.quizzes.edit', $this->quiz))->assertForbidden();
+        $this->update(['title' => 'Diubah Super Admin'] + $this->currentPayload(), $superAdmin)->assertForbidden();
+        $this->assertSame('Kuis Lama', $this->quiz->fresh()->title);
         $this->assertSame($this->admin->id, $this->quiz->fresh()->created_by);
     }
 

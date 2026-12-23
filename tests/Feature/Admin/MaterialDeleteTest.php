@@ -81,7 +81,7 @@ class MaterialDeleteTest extends TestCase
             ->assertDontSee('Materi yang Dihapus');
     }
 
-    public function test_other_admin_cannot_delete_material_owned_by_another_admin_but_super_admin_can(): void
+    public function test_other_admin_and_super_admin_cannot_delete_material_owned_by_another_admin(): void
     {
         $ownerAdmin = User::factory()->admin()->create();
         $otherAdmin = User::factory()->admin()->create();
@@ -99,9 +99,8 @@ class MaterialDeleteTest extends TestCase
 
         $this->actingAs($superAdmin)
             ->delete(route('admin.materials.destroy', $material))
-            ->assertRedirect(route('admin.materials.index'))
-            ->assertSessionHas('success', 'Materi pembelajaran berhasil dihapus.');
+            ->assertForbidden();
 
-        $this->assertSoftDeleted($material);
+        $this->assertNotSoftDeleted($material);
     }
 }

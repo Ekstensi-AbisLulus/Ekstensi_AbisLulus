@@ -45,7 +45,7 @@ class MaterialCreateTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_and_super_admin_can_open_create_material_form(): void
+    public function test_admin_can_open_create_material_form_but_super_admin_cannot(): void
     {
         $admin = User::factory()->admin()->create();
         $superAdmin = User::factory()->superAdmin()->create();
@@ -58,8 +58,7 @@ class MaterialCreateTest extends TestCase
 
         $this->actingAs($superAdmin)
             ->get(route('admin.materials.create'))
-            ->assertOk()
-            ->assertSee('Tambah Materi Pembelajaran Baru');
+            ->assertForbidden();
     }
 
     // Sprint 2: kursus & durasi wajib diisi saat menambah materi.

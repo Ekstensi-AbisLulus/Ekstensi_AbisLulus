@@ -11,9 +11,11 @@
                 Kursus mengelompokkan video pembelajaran. Buat kursus dulu sebelum menambah materi.
             </p>
         </div>
-        <a href="{{ route('admin.courses.create') }}" class="btn btn-primary align-self-start align-self-md-center" dusk="course-create-button">
-            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kursus Baru
-        </a>
+        @can('create', App\Models\Course::class)
+            <a href="{{ route('admin.courses.create') }}" class="btn btn-primary align-self-start align-self-md-center" dusk="course-create-button">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kursus Baru
+            </a>
+        @endcan
     </div>
 
     <div class="card p-3 p-md-4 mb-4">
@@ -44,9 +46,11 @@
                 @else
                     <h3 class="h6 fw-semibold text-body mb-1">Belum ada kursus</h3>
                     <p class="small mb-3">Buat kursus pertama agar materi video dapat dikelompokkan.</p>
-                    <a href="{{ route('admin.courses.create') }}" class="btn btn-primary">
-                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kursus Baru
-                    </a>
+                    @can('create', App\Models\Course::class)
+                        <a href="{{ route('admin.courses.create') }}" class="btn btn-primary">
+                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kursus Baru
+                        </a>
+                    @endcan
                 @endif
             </div>
         @else

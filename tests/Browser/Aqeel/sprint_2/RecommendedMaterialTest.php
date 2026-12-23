@@ -580,6 +580,7 @@ class RecommendedMaterialTest extends DuskTestCase
      * Test Case: Skalabilitas & pencegahan N+1 query (O(1)) saat jumlah video & rating bertambah banyak.
      * Catatan  : Jumlah query diukur di dalam proses test (HTTP kernel + DB::enableQueryLog), lalu tampilan diperiksa
      *            di browser. Waktu muat halaman tidak diukur (dusk.md aturan 16).
+     *            Lottery pembersihan sesi dimatikan selama pengukuran agar query acak `delete from sessions` tidak ikut terhitung.
      */
     public function test_tc_rekomendasi_011_pencegahan_n_plus_1_query(): void
     {
@@ -594,6 +595,10 @@ class RecommendedMaterialTest extends DuskTestCase
                 'sort_order' => $i,
             ]);
         }
+
+        // Matikan lottery pembersihan sesi (SESSION_DRIVER=database, 2/100) hanya di proses test ini:
+        // query `delete from sessions` yang muncul acak bukan N+1 dan membuat hitungan tidak stabil.
+        config(['session.lottery' => [0, 100]]);
 
         // Warmup + hitung baseline SQL query untuk '/' dan '/admin/courses/{course}'.
         $this->get('/')->assertOk();

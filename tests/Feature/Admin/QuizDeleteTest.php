@@ -131,15 +131,13 @@ class QuizDeleteTest extends TestCase
             ->assertSee('Belum ada kuis');
     }
 
-    public function test_other_admin_is_forbidden_and_super_admin_is_allowed(): void
+    public function test_other_admin_and_super_admin_are_forbidden(): void
     {
         $this->destroy(User::factory()->admin()->create())->assertForbidden();
         $this->assertNotSoftDeleted('quizzes', ['id' => $this->quiz->id]);
 
-        $this->destroy(User::factory()->superAdmin()->create())
-            ->assertRedirect(route('admin.quizzes.index'))
-            ->assertSessionHas('success', 'Kuis berhasil dihapus.');
-        $this->assertSoftDeleted('quizzes', ['id' => $this->quiz->id]);
+        $this->destroy(User::factory()->superAdmin()->create())->assertForbidden();
+        $this->assertNotSoftDeleted('quizzes', ['id' => $this->quiz->id]);
     }
 
     public function test_regular_user_is_forbidden_and_guest_redirected(): void

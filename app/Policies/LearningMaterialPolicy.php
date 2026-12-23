@@ -21,18 +21,21 @@ class LearningMaterialPolicy
         return $user->isSuperAdmin() || ($user->isAdmin() && $material->admin_id === $user->id);
     }
 
+    /**
+     * Super Admin hanya dapat melihat (view-only); tambah, ubah, dan hapus khusus Admin pemilik konten.
+     */
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isSuperAdmin();
+        return $user->isAdmin();
     }
 
     public function update(User $user, LearningMaterial $material): bool
     {
-        return $user->isSuperAdmin() || ($user->isAdmin() && $material->admin_id === $user->id);
+        return $user->isAdmin() && $material->admin_id === $user->id;
     }
 
     public function delete(User $user, LearningMaterial $material): bool
     {
-        return $user->isSuperAdmin() || ($user->isAdmin() && $material->admin_id === $user->id);
+        return $user->isAdmin() && $material->admin_id === $user->id;
     }
 }
