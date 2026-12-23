@@ -220,15 +220,16 @@ class EventCreateTest extends TestCase
         $this->assertSame($admin->id, CareerEvent::sole()->admin_id);
     }
 
-    public function test_super_admin_can_create_event(): void
+    public function test_super_admin_cannot_create_event(): void
     {
         $superAdmin = User::factory()->superAdmin()->create();
 
+        $this->actingAs($superAdmin)->get(route('admin.events.create'))->assertForbidden();
         $this->actingAs($superAdmin)
             ->post(route('admin.events.store'), $this->validPayload())
-            ->assertRedirect(route('admin.events.index'));
+            ->assertForbidden();
 
-        $this->assertSame($superAdmin->id, CareerEvent::sole()->admin_id);
+        $this->assertDatabaseCount('career_events', 0);
     }
 
     public function test_regular_user_is_forbidden(): void
@@ -264,9 +265,14 @@ class EventCreateTest extends TestCase
         foreach (['view', 'update', 'delete'] as $ability) {
             $this->assertTrue($admin->can($ability, $own));
             $this->assertFalse($admin->can($ability, $other));
-            $this->assertTrue($superAdmin->can($ability, $other));
             $this->assertFalse($user->can($ability, $own));
         }
+        // Super Admin hanya dapat melihat (view-only).
+        $this->assertTrue($superAdmin->can('viewAny', CareerEvent::class));
+        $this->assertTrue($superAdmin->can('view', $other));
+        $this->assertFalse($superAdmin->can('create', CareerEvent::class));
+        $this->assertFalse($superAdmin->can('update', $other));
+        $this->assertFalse($superAdmin->can('delete', $other));
         $this->assertFalse($user->can('viewAny', CareerEvent::class));
         $this->assertFalse($user->can('create', CareerEvent::class));
     }

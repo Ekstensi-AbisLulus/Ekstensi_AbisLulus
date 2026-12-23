@@ -374,20 +374,20 @@ class EventUpdateTest extends TestCase
         $this->assertSame('Webinar Lama', $event->fresh()->title);
     }
 
-    public function test_super_admin_can_update_any_event(): void
+    public function test_super_admin_cannot_update_event(): void
     {
         $owner = User::factory()->admin()->create();
         $superAdmin = User::factory()->superAdmin()->create();
         $event = $this->makeEvent($owner);
 
-        $this->actingAs($superAdmin)->get(route('admin.events.edit', $event))->assertOk();
+        $this->actingAs($superAdmin)->get(route('admin.events.show', $event))->assertOk();
+        $this->actingAs($superAdmin)->get(route('admin.events.edit', $event))->assertForbidden();
         $this->actingAs($superAdmin)
             ->put(route('admin.events.update', $event), $this->payload($event, ['title' => 'Diubah Super Admin']))
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('admin.events.show', $event));
+            ->assertForbidden();
 
         $event->refresh();
-        $this->assertSame('Diubah Super Admin', $event->title);
+        $this->assertNotSame('Diubah Super Admin', $event->title);
         $this->assertSame($owner->id, $event->admin_id);
     }
 

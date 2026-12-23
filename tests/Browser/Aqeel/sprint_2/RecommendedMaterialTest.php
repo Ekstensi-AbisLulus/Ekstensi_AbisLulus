@@ -19,6 +19,7 @@ use Tests\DuskTestCase;
  */
 #[Group('aqeel')]
 #[Group('sprint_2')]
+#[Group('sprint2')]
 class RecommendedMaterialTest extends DuskTestCase
 {
     use CreatesTestUsers, DatabaseMigrations;
@@ -196,6 +197,11 @@ class RecommendedMaterialTest extends DuskTestCase
         $draftCourse = Course::factory()->unpublished()->create();
         $this->materialWithRatings('Materi Kursus Draf', array_fill(0, 8, 5), ['course_id' => $draftCourse->id]);
 
+        // (b2) Materi Published milik Kursus yang sudah dihapus (soft-delete) dengan 6 rating skor 5
+        $deletedCourse = Course::factory()->create();
+        $this->materialWithRatings('Materi Kursus Terhapus', array_fill(0, 6, 5), ['course_id' => $deletedCourse->id]);
+        $deletedCourse->delete();
+
         // (c) Materi soft-deleted dengan 7 rating skor 5
         $this->materialWithRatings('Materi Soft Deleted', array_fill(0, 7, 5))->delete();
 
@@ -215,6 +221,7 @@ class RecommendedMaterialTest extends DuskTestCase
                     ->assertSeeIn('@recommended-materials', 'Materi Publik Valid')
                     ->assertDontSeeIn('@recommended-materials', 'Materi Draf Sepuluh Rating')
                     ->assertDontSeeIn('@recommended-materials', 'Materi Kursus Draf')
+                    ->assertDontSeeIn('@recommended-materials', 'Materi Kursus Terhapus')
                     ->assertDontSeeIn('@recommended-materials', 'Materi Soft Deleted')
                     ->assertDontSeeIn('@recommended-materials', 'Materi Nol Rating')
                     ->shot("Aqeel/sprint_2/TC.Rekomendasi.004-step1-{$label}");
@@ -249,27 +256,25 @@ class RecommendedMaterialTest extends DuskTestCase
         $raterA = $this->makeUser(['name' => 'Siti Pelajar']);
         $raterB = $this->makeUser(['name' => 'Budi Santoso']);
 
-        LearningReview::create([
+        $reviewA = LearningReview::create([
             'user_id' => $raterA->id,
             'material_id' => $video1->id,
             'rating' => $optFive->score,
             'rating_option_id' => $optFive->id,
         ]);
-        LearningReview::create([
+        $reviewB = LearningReview::create([
             'user_id' => $raterB->id,
             'material_id' => $video1->id,
             'rating' => $optFour->score,
             'rating_option_id' => $optFour->id,
         ]);
 
-        $this->browse(function (Browser $browser) use ($admin, $course, $video1, $video2) {
+        $this->browse(function (Browser $browser) use ($admin, $course, $video1, $video2, $reviewA, $reviewB) {
             // Langkah 1: Detail Kursus Admin.
             $browser->loginAs($admin)
                 ->visit("/admin/courses/{$course->id}")
                 ->assertSeeIn('@course-rating-summary', 'Ringkasan Rating Kursus')
                 ->assertSeeIn('@course-rating-summary', '4.5 / 5.0')
-                ->assertSeeIn('@course-rating-summary', '2')
-                ->assertSeeIn('@course-rating-summary', '1')
                 ->assertSeeIn("@course-material-item-{$video1->id}", 'Video Membuat CV ATS')
                 ->assertSeeIn("@course-material-rating-{$video1->id}", '4.5 / 5.0')
                 ->assertSeeIn("@course-material-rating-{$video1->id}", '1 Sangat Merekomendasikan')
@@ -277,6 +282,24 @@ class RecommendedMaterialTest extends DuskTestCase
                 ->assertSeeIn("@course-material-item-{$video2->id}", 'Video Negosiasi Gaji')
                 ->assertSeeIn("@course-material-rating-{$video2->id}", 'Belum ada rating')
                 ->shot('Aqeel/sprint_2/TC.Rekomendasi.005-step1');
+
+            // Ringkasan dibaca per pasangan label -> nilai agar angka tidak cocok secara kebetulan.
+            $summary = $browser->script(<<<'JS'
+                const dts = Array.from(document.querySelectorAll('[dusk="course-rating-summary"] dt'));
+                return Object.fromEntries(dts.map((dt) => [dt.textContent.trim(), dt.nextElementSibling.textContent.trim()]));
+            JS)[0];
+            $this->assertSame('4.5 / 5.0', $summary['Rata-rata Rating']);
+            $this->assertSame('2', $summary['Total Pemberi Rating']);
+            $this->assertCount(3, $summary);
+            $topLabel = collect(array_keys($summary))->first(fn ($k) => str_contains($k, 'Sangat Merekomendasikan'));
+            $this->assertNotNull($topLabel, 'Ringkasan harus memuat jumlah opsi rekomendasi tertinggi.');
+            $this->assertSame('1', $summary[$topLabel]);
+
+            // Badge nomor urut video 1, 2 sejajar judul.
+            $numbers = $browser->script(<<<'JS'
+                return Array.from(document.querySelectorAll('[dusk^="course-material-item-"]')).map((li) => li.querySelector('.me-auto > .badge').textContent.trim());
+            JS)[0];
+            $this->assertSame(['1', '2'], $numbers);
 
             // Langkah 2a: Klik "Lihat Rincian Rating" -> collapsible terbuka menampilkan distribusi & daftar penilai tanpa kolom ulasan.
             $browser->click("@toggle-rating-detail-{$video1->id}")
@@ -286,6 +309,8 @@ class RecommendedMaterialTest extends DuskTestCase
                 ->assertSeeIn("@course-material-rating-detail-{$video1->id}", 'Budi Santoso')
                 ->assertSeeIn("@course-material-rating-detail-{$video1->id}", '5 · Sangat Merekomendasikan')
                 ->assertSeeIn("@course-material-rating-detail-{$video1->id}", '4 · Merekomendasikan')
+                ->assertSeeIn("@course-material-rating-detail-{$video1->id}", $reviewA->updated_at->format('d M Y, H:i'))
+                ->assertSeeIn("@course-material-rating-detail-{$video1->id}", $reviewB->updated_at->format('d M Y, H:i'))
                 ->assertDontSeeIn("@course-material-rating-detail-{$video1->id}", 'Ulasan Tambahan')
                 ->shot('Aqeel/sprint_2/TC.Rekomendasi.005-step2-course');
 
@@ -395,6 +420,8 @@ class RecommendedMaterialTest extends DuskTestCase
             $topSix = RatingQuestion::activeConfig()->options->firstWhere('score', 6);
             $this->assertNotNull($topSix);
             $this->assertTrue($topSix->is_top_recommendation);
+            $this->assertFalse(RatingQuestion::activeConfig()->options->firstWhere('score', 5)->is_top_recommendation);
+            $this->assertSame(1, RatingQuestion::activeConfig()->options->where('is_top_recommendation', true)->count());
 
             // Beri 1 rating skor 6 pada Materi Baru.
             LearningReview::create([
@@ -551,6 +578,9 @@ class RecommendedMaterialTest extends DuskTestCase
     /**
      * Case ID  : TC.Rekomendasi.011
      * Test Case: Skalabilitas & pencegahan N+1 query (O(1)) saat jumlah video & rating bertambah banyak.
+     * Catatan  : Jumlah query diukur di dalam proses test (HTTP kernel + DB::enableQueryLog), lalu tampilan diperiksa
+     *            di browser. Waktu muat halaman tidak diukur (dusk.md aturan 16).
+     *            Lottery pembersihan sesi dimatikan selama pengukuran agar query acak `delete from sessions` tidak ikut terhitung.
      */
     public function test_tc_rekomendasi_011_pencegahan_n_plus_1_query(): void
     {
@@ -565,6 +595,10 @@ class RecommendedMaterialTest extends DuskTestCase
                 'sort_order' => $i,
             ]);
         }
+
+        // Matikan lottery pembersihan sesi (SESSION_DRIVER=database, 2/100) hanya di proses test ini:
+        // query `delete from sessions` yang muncul acak bukan N+1 dan membuat hitungan tidak stabil.
+        config(['session.lottery' => [0, 100]]);
 
         // Warmup + hitung baseline SQL query untuk '/' dan '/admin/courses/{course}'.
         $this->get('/')->assertOk();
@@ -622,7 +656,8 @@ class RecommendedMaterialTest extends DuskTestCase
     private function materialWithRatings(string $title, array $scores, array $attributes = []): LearningMaterial
     {
         $question = RatingQuestion::activeConfig();
-        $material = LearningMaterial::factory()->create(['title' => $title, 'is_published' => true] + $attributes);
+        // $attributes harus menimpa default (mis. ['is_published' => false]); operator "+" justru mempertahankan default.
+        $material = LearningMaterial::factory()->create(array_merge(['title' => $title, 'is_published' => true], $attributes));
 
         foreach ($scores as $score) {
             /** @var RatingOption $option */

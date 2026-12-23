@@ -14,7 +14,9 @@ use Facebook\WebDriver\WebDriverKeys;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Laravel\Dusk\Browser;
 use PHPUnit\Framework\Attributes\Group;
+use Tests\Browser\Concerns\BuildsSprint2Data;
 use Tests\Browser\Concerns\CreatesTestUsers;
+use Tests\Browser\Concerns\SendsRawRequests;
 use Tests\DuskTestCase;
 
 /**
@@ -22,9 +24,10 @@ use Tests\DuskTestCase;
  */
 #[Group('aqeel')]
 #[Group('sprint_2')]
+#[Group('sprint2')]
 class MaterialRatingTest extends DuskTestCase
 {
-    use CreatesTestUsers, DatabaseMigrations;
+    use BuildsSprint2Data, CreatesTestUsers, DatabaseMigrations, SendsRawRequests;
 
     private const YOUTUBE_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
@@ -52,6 +55,18 @@ class MaterialRatingTest extends DuskTestCase
                 ->assertSeeIn('@preview-options', 'Sangat Merekomendasikan')
                 ->shot('Aqeel/sprint_2/TC.Rating.001-step1');
 
+            // Tepat 5 opsi Likert default: skor 1..5 dengan label resmi.
+            $defaultRows = $browser->script(<<<'JS'
+                return Array.from(document.querySelectorAll('[dusk^="option-row-"]')).map((row) => [
+                    parseInt(row.querySelector('[data-field="score"]').value, 10),
+                    row.querySelector('[data-field="label"]').value.trim(),
+                ]);
+            JS)[0];
+            $this->assertSame(
+                array_map(fn (array $o) => [$o['score'], $o['label']], RatingQuestion::DEFAULT_OPTIONS),
+                $defaultRows
+            );
+
             // Langkah 2: Ubah pertanyaan, atur skor minimum kuis = 75, tambah opsi ke-6 & tandai tertinggi.
             $browser->clear('@question-text-input')
                 ->type('@question-text-input', $newQuestion)
@@ -75,6 +90,8 @@ class MaterialRatingTest extends DuskTestCase
                 ->assertSeeIn('@rating-question', $newQuestion)
                 ->assertSeeIn('@rating-option-6', 'Luar Biasa Direkomendasikan')
                 ->shot('Aqeel/sprint_2/TC.Rating.001-step2-user');
+
+            $this->assertSame(6, count($browser->elements('[dusk="rating-modal"] [dusk^="rating-option-"]')));
         });
 
         $config = RatingQuestion::activeConfig();
@@ -237,6 +254,8 @@ class MaterialRatingTest extends DuskTestCase
      * Case ID  : TC.Rating.004
      * Test Case: Alur lengkap: tonton video selesai -> kuis terbuka & lulus -> tinjau hasil kuis
      *            hingga akhir -> pop-up Rating muncul otomatis -> submit -> kunci dilepas.
+     * Catatan  : Langkah 1 (menonton hingga ENDED) dijalankan lewat POST /e-learning/{material}/progres dengan
+     *            ended = true, bukan memutar YouTube sungguhan (dusk.md aturan 15). Kuis dikerjakan lewat UI.
      */
     public function test_tc_rating_004_alur_lengkap_video_kuis_tinjau_hasil_hingga_submit_rating(): void
     {
@@ -295,7 +314,10 @@ class MaterialRatingTest extends DuskTestCase
             // Langkah 3: Gulir halaman hasil kuis hingga bagian akhir pembahasan -> modal Mandatory Rating muncul otomatis.
             $browser->script('window.scrollTo(0, document.documentElement.scrollHeight); window.dispatchEvent(new Event("scroll"));');
 
+            // Tunggu animasi fade modal selesai sebelum memeriksa elemen di dalamnya.
             $browser->waitUntil($this->ratingModalShownJs(), 5)
+                ->waitUntil("getComputedStyle(document.querySelector('[dusk=\"rating-modal\"]')).opacity === '1'", 5)
+                ->pause(150)
                 ->assertVisible('@rating-mandatory-badge')
                 ->assertSeeIn('@rating-question', RatingQuestion::DEFAULT_QUESTION)
                 ->assertSeeIn('@rating-option-5', 'Sangat Merekomendasikan')
@@ -318,12 +340,15 @@ class MaterialRatingTest extends DuskTestCase
             'user_id' => $user->id,
             'material_id' => $material->id,
             'rating' => 5,
+            'rating_option_id' => RatingQuestion::activeConfig()->options->firstWhere('score', 5)->id,
         ]);
     }
 
     /**
      * Case ID  : TC.Rating.005
      * Test Case: Pemberian rating pada materi video tanpa kuis aktif.
+     * Catatan  : Penyelesaian video dijalankan lewat POST /e-learning/{material}/progres (ended = true), bukan
+     *            memutar YouTube sungguhan (dusk.md aturan 15); pop-up diperiksa saat halaman materi dibuka ulang.
      */
     public function test_tc_rating_005_pemberian_rating_pada_materi_tanpa_kuis(): void
     {
@@ -374,6 +399,9 @@ class MaterialRatingTest extends DuskTestCase
      * Case ID  : TC.Rating.006
      * Test Case: Fitur mundur / putar ulang video ('Mundur 10 detik', 'Ulang dari awal',
      *            seekbar mundur) tetap diperbolehkan tanpa menurunkan max_watched_seconds.
+     * Catatan  : Player YouTube diganti player tiruan (mountMockYoutubePlayer); geser seekbar disimulasikan dengan
+     *            mengubah posisi player tiruan. "Melanjutkan hingga selesai" hanya diwakili max_watched_seconds
+     *            yang tetap 90 dan skipped = false.
      */
     public function test_tc_rating_006_mundur_dan_putar_ulang_video_diperbolehkan(): void
     {
@@ -501,6 +529,8 @@ class MaterialRatingTest extends DuskTestCase
     /**
      * Case ID  : TC.Rating.008
      * Test Case: Batas kelayakan rating pada progres video (94% vs 95%) dan skor kuis (69 vs 70).
+     * Catatan  : Progres video dikirim lewat POST progres; percobaan kuis skor 69 dan 70 dibuat langsung di database
+     *            (nilai batas tidak bisa dicapai persis dengan 2 soal), lalu halaman hasil kuis dibuka lewat browser.
      */
     public function test_tc_rating_008_batas_kelayakan_progres_94_vs_95_dan_skor_69_vs_70(): void
     {
@@ -634,9 +664,12 @@ class MaterialRatingTest extends DuskTestCase
 
             // Langkah 1: Tekan Esc & klik backdrop -> modal tetap terbuka dan tidak ada tombol X / Batal.
             $browser->assertMissing('@close-rating-modal-x')
-                ->assertMissing('@close-rating-modal')
-                ->keys('body', WebDriverKeys::ESCAPE)
-                ->pause(300);
+                ->assertMissing('@close-rating-modal');
+
+            // Kirim Esc ke elemen yang sedang fokus (modal). keys('body', ...) tidak bisa dipakai karena
+            // Dusk menambahkan prefix "body" sehingga selector menjadi "body body".
+            $browser->driver->getKeyboard()->sendKeys(WebDriverKeys::ESCAPE);
+            $browser->pause(300);
 
             $browser->script("document.querySelector('[dusk=\"rating-modal\"]')?.click();");
             $browser->pause(300);
@@ -750,6 +783,8 @@ class MaterialRatingTest extends DuskTestCase
     /**
      * Case ID  : TC.Rating.012
      * Test Case: Celah anti-skip setelah tab ditutup lama (idle 15 menit lalu buka ulang halaman).
+     * Catatan  : Jeda 15 menit tidak ditunggu sungguhan; disimulasikan dengan last_seen_at = 15 menit lalu
+     *            (dusk.md aturan 16). Bagian yang diuji: respons server saat halaman dibuka ulang.
      */
     public function test_tc_rating_012_anti_skip_setelah_idle_15_menit_dan_buka_ulang(): void
     {
@@ -793,6 +828,8 @@ class MaterialRatingTest extends DuskTestCase
      * Case ID  : TC.Rating.013
      * Test Case: Race condition saat heartbeat syncProgress() sedang in-flight bersamaan dengan
      *            event YT.PlayerState.ENDED (flag antrean pendingEndedSync).
+     * Catatan  : Jaringan lambat (Slow 3G) tidak diemulasikan; request heartbeat pertama ditahan dengan membungkus
+     *            window.fetch sampai event ENDED dipicu, dengan player tiruan (dusk.md aturan 15–16).
      */
     public function test_tc_rating_013_race_condition_heartbeat_dan_event_video_ended(): void
     {
@@ -800,18 +837,21 @@ class MaterialRatingTest extends DuskTestCase
         $material = LearningMaterial::factory()->create([
             'is_published' => true,
             'video_url' => self::YOUTUBE_URL,
-            'duration_seconds' => 10,
+            'duration_seconds' => 100,
         ]);
         Quiz::factory()->withQuestions(2, 2)->create([
             'material_id' => $material->id,
             'created_by' => $material->admin_id,
         ]);
 
+        // Progres awal 93/100 detik: masih di bawah batas selesai 95% (COMPLETION_RATIO), sehingga heartbeat
+        // pertama belum menyelesaikan video, tetapi cukup dekat ke akhir agar event ENDED lolos penjaga
+        // anti-skip di video-progress.js (>= floor(100 * 0.95) - 3 = 92).
         MaterialProgress::factory()->create([
             'user_id' => $user->id,
             'material_id' => $material->id,
-            'max_watched_seconds' => 9,
-            'duration_seconds' => 10,
+            'max_watched_seconds' => 93,
+            'duration_seconds' => 100,
             'completed_at' => null,
             'last_seen_at' => now()->subSeconds(3),
         ]);
@@ -821,7 +861,7 @@ class MaterialRatingTest extends DuskTestCase
                 ->visit("/e-learning/{$material->id}")
                 ->assertDisabled('@quiz-button');
 
-            $this->mountMockYoutubePlayer($browser, 9, 10);
+            $this->mountMockYoutubePlayer($browser, 93, 100);
 
             // Intercept fetch progres: tahan request pertama (simulasi Slow 3G) sampai event ENDED dipicu.
             $browser->script(<<<'JS'
@@ -849,7 +889,7 @@ class MaterialRatingTest extends DuskTestCase
                 window.__mockYtHandlers.onStateChange?.({ target: window.__mockYtPlayer, data: window.YT.PlayerState.PLAYING });
 
                 // 2) Tepat saat request pertama masih in-flight, picu event ENDED -> masuk antrean pendingEndedSync.
-                window.__mockYtState.currentTime = 10;
+                window.__mockYtState.currentTime = 100;
                 window.__mockYtHandlers.onStateChange?.({ target: window.__mockYtPlayer, data: window.YT.PlayerState.ENDED });
 
                 // 3) Lepaskan respons request pertama -> blok finally harus otomatis mengirim request ENDED.
@@ -874,6 +914,8 @@ class MaterialRatingTest extends DuskTestCase
      * Case ID  : TC.Rating.014
      * Test Case: Pencegahan deadlock saat materi diubah ke Draf / dihapus ketika pengguna
      *            sedang terkunci Mandatory Rating (auto-release session).
+     * Catatan  : Aksi Admin (jadikan draf / hapus) dijalankan langsung di database selagi sesi pengguna terkunci,
+     *            untuk meniru perubahan yang terjadi bersamaan di sesi lain.
      */
     public function test_tc_rating_014_pencegahan_deadlock_saat_materi_didrafkan_atau_dihapus(): void
     {
@@ -914,7 +956,51 @@ class MaterialRatingTest extends DuskTestCase
                 ->visit('/e-learning')
                 ->assertPathIs('/e-learning')
                 ->shot('Aqeel/sprint_2/TC.Rating.014-step2');
+
+            // Langkah 1 (Expected): materi draf tidak lagi visible bagi publik.
+            $browser->visit("/e-learning/{$material->id}")
+                ->assertSee('404')
+                ->shot('Aqeel/sprint_2/TC.Rating.014-step1-draf');
         });
+
+        // Varian: Materi Y dihapus (soft-delete) saat pengguna terkunci.
+        $materialY = LearningMaterial::factory()->create(['is_published' => true, 'title' => 'Materi Y Akan Dihapus']);
+        $quizY = Quiz::factory()->withQuestions(2, 2)->create([
+            'material_id' => $materialY->id,
+            'created_by' => $materialY->admin_id,
+        ]);
+        $this->completeVideo($user, $materialY);
+        $attemptY = QuizAttempt::create([
+            'user_id' => $user->id,
+            'quiz_id' => $quizY->id,
+            'score' => 100,
+            'correct_count' => 2,
+            'incorrect_count' => 0,
+            'started_at' => now()->subMinute(),
+            'completed_at' => now(),
+        ]);
+
+        $this->browse(function (Browser $browser) use ($materialY, $attemptY) {
+            $browser->visit("/kuis/hasil/{$attemptY->id}")
+                ->assertPresent('@rating-modal')
+                ->visit('/')
+                ->assertPathIs("/kuis/hasil/{$attemptY->id}");
+
+            // Langkah 1: Admin menghapus Materi Y -> tidak lagi visible bagi publik.
+            $materialY->delete();
+
+            // Langkah 2: kunci dilepas, tidak ada loop redirect.
+            $browser->visit('/')
+                ->assertPathIs('/')
+                ->visit('/e-learning')
+                ->assertPathIs('/e-learning')
+                ->shot('Aqeel/sprint_2/TC.Rating.014-step2-hapus')
+                ->visit("/e-learning/{$materialY->id}")
+                ->assertSee('404')
+                ->shot('Aqeel/sprint_2/TC.Rating.014-step1-hapus');
+        });
+
+        $this->assertSoftDeleted('learning_materials', ['id' => $materialY->id]);
     }
 
     /**
@@ -961,129 +1047,8 @@ class MaterialRatingTest extends DuskTestCase
         ]);
     }
 
-    private function completeVideo(User $user, LearningMaterial $material): void
-    {
-        MaterialProgress::factory()->completed()->create([
-            'user_id' => $user->id,
-            'material_id' => $material->id,
-        ]);
-    }
-
     private function ratingModalShownJs(): string
     {
         return "document.querySelector('[dusk=\"rating-modal\"]')?.classList.contains('show')";
-    }
-
-    /**
-     * Pasang mock window.YT.Player agar logika real video-progress.js (rewind, restart,
-     * anti-percepat > 1x, anti-skip maju, race condition ENDED) teruji deterministik di headless Chrome.
-     */
-    private function mountMockYoutubePlayer(Browser $browser, int $initialSeconds, int $durationSeconds): void
-    {
-        $browser->script(<<<JS
-            (function () {
-                window.__mockYtState = {
-                    currentTime: {$initialSeconds},
-                    duration: {$durationSeconds},
-                    playbackRate: 1,
-                };
-                window.__mockYtHandlers = {};
-                window.YT = {
-                    PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3 },
-                    Player: function (iframeId, options) {
-                        window.__mockYtHandlers = options?.events || {};
-                        window.__mockYtPlayer = {
-                            getCurrentTime: () => window.__mockYtState.currentTime,
-                            getDuration: () => window.__mockYtState.duration,
-                            getPlaybackRate: () => window.__mockYtState.playbackRate,
-                            setPlaybackRate: (rate) => { window.__mockYtState.playbackRate = rate; },
-                            seekTo: (sec) => { window.__mockYtState.currentTime = sec; },
-                            playVideo: () => {},
-                        };
-                        window.__mockYtHandlers.onReady?.({ target: window.__mockYtPlayer });
-                        return window.__mockYtPlayer;
-                    },
-                };
-                if (typeof window.onYouTubeIframeAPIReady === 'function') {
-                    window.onYouTubeIframeAPIReady();
-                }
-            })();
-        JS);
-    }
-
-    /**
-     * @param  array<string, string>  $fields
-     */
-    private function submitHiddenForm(Browser $browser, string $action, string $method = 'POST', array $fields = []): void
-    {
-        $payload = json_encode([
-            'action' => $action,
-            'method' => strtoupper($method),
-            'fields' => $fields,
-        ], JSON_THROW_ON_ERROR);
-
-        $browser->waitForReload(function (Browser $b) use ($payload) {
-            $b->script(<<<JS
-                (function (cfg) {
-                    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                    const form = document.createElement('form');
-                    form.method = 'POST';
-                    form.action = cfg.action;
-                    const addInput = (name, value) => {
-                        const input = document.createElement('input');
-                        input.type = 'hidden';
-                        input.name = name;
-                        input.value = value;
-                        form.appendChild(input);
-                    };
-                    addInput('_token', token);
-                    if (cfg.method !== 'POST') {
-                        addInput('_method', cfg.method);
-                    }
-                    Object.entries(cfg.fields).forEach(([k, v]) => addInput(k, v));
-                    document.body.appendChild(form);
-                    form.submit();
-                })({$payload});
-            JS);
-        });
-    }
-
-    /**
-     * @param  array<string, mixed>  $body
-     * @return array{status: int, body: string, json: ?array<string, mixed>}
-     */
-    private function fetchJson(Browser $browser, string $url, string $method = 'POST', array $body = []): array
-    {
-        $payload = json_encode([
-            'url' => $url,
-            'method' => strtoupper($method),
-            'body' => $body,
-        ], JSON_THROW_ON_ERROR);
-
-        $browser->script(<<<JS
-            window.__duskFetchJson = null;
-            (async function (cfg) {
-                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-                const res = await fetch(cfg.url, {
-                    method: cfg.method,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': token,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: cfg.method === 'GET' ? undefined : JSON.stringify(cfg.body),
-                    credentials: 'same-origin',
-                });
-                const text = await res.text();
-                let parsed = null;
-                try { parsed = JSON.parse(text); } catch {}
-                window.__duskFetchJson = { status: res.status, body: text, json: parsed };
-            })({$payload});
-        JS);
-
-        $browser->waitUntil('window.__duskFetchJson !== null', 5);
-
-        return $browser->script('return window.__duskFetchJson;')[0];
     }
 }

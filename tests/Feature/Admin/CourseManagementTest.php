@@ -144,7 +144,7 @@ class CourseManagementTest extends TestCase
         $this->assertSame($slug, $course->slug);
     }
 
-    public function test_other_admin_cannot_manage_course_but_super_admin_can(): void
+    public function test_other_admin_and_super_admin_cannot_manage_course(): void
     {
         $owner = User::factory()->admin()->create();
         $otherAdmin = User::factory()->admin()->create();
@@ -159,15 +159,16 @@ class CourseManagementTest extends TestCase
         $this->actingAs($otherAdmin)->delete(route('admin.courses.destroy', $course))->assertForbidden();
         $this->assertNotSoftDeleted($course);
 
+        // Super Admin hanya dapat melihat (view-only).
+        $this->actingAs($superAdmin)->get(route('admin.courses.show', $course))->assertOk();
+        $this->actingAs($superAdmin)->get(route('admin.courses.edit', $course))->assertForbidden();
         $this->actingAs($superAdmin)
             ->put(route('admin.courses.update', $course), ['title' => 'Diubah Super Admin', 'description' => 'X', 'is_published' => '1'])
-            ->assertRedirect(route('admin.courses.index'));
-        $this->assertSame('Diubah Super Admin', $course->fresh()->title);
+            ->assertForbidden();
+        $this->assertNotSame('Diubah Super Admin', $course->fresh()->title);
 
-        $this->actingAs($superAdmin)
-            ->delete(route('admin.courses.destroy', $course))
-            ->assertRedirect(route('admin.courses.index'));
-        $this->assertSoftDeleted($course);
+        $this->actingAs($superAdmin)->delete(route('admin.courses.destroy', $course))->assertForbidden();
+        $this->assertNotSoftDeleted($course);
     }
 
     public function test_course_with_active_materials_cannot_be_deleted(): void

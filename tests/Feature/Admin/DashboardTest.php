@@ -26,7 +26,7 @@ class DashboardTest extends TestCase
         $this->withoutVite();
     }
 
-    public function test_platform_stats_match_super_admin_dashboard_without_super_admin_links_user_list_or_inactive_details(): void
+    public function test_admin_dashboard_hides_platform_summary_super_admin_links_and_user_list(): void
     {
         $superAdmin = User::factory()->superAdmin()->create();
         $admin = User::factory()->admin()->create();
@@ -59,21 +59,20 @@ class DashboardTest extends TestCase
             'end_at' => now()->addDays(2)->addHours(2),
         ]);
 
-        $superAdminResponse = $this->actingAs($superAdmin)
+        // Ringkasan Platform tetap ada di dashboard Super Admin.
+        $this->actingAs($superAdmin)
             ->get(route('super-admin.dashboard'))
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('Ringkasan Platform');
 
         $adminResponse = $this->actingAs($admin)
             ->get(route('admin.dashboard'))
-            ->assertOk();
-
-        $this->assertSame(
-            $superAdminResponse->viewData('stats'),
-            $adminResponse->viewData('stats')
-        );
+            ->assertOk()
+            ->assertViewMissing('stats');
 
         $adminResponse
-            ->assertSee('Ringkasan Platform')
+            ->assertDontSee('Ringkasan Platform')
+            ->assertDontSee('dusk="platform-stats"', false)
             ->assertSee('Konten Saya')
             ->assertDontSee(route('super-admin.admins.index'), false)
             ->assertDontSee('Manajemen Akun Admin')

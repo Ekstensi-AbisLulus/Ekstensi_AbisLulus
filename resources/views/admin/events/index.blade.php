@@ -66,9 +66,11 @@
                 @else
                     <h3 class="h6 fw-semibold text-body mb-1">Belum ada kegiatan</h3>
                     <p class="small mb-3">Buat kegiatan karir webinar pertama agar pengguna dapat mendaftar.</p>
-                    <a href="{{ route('admin.events.create') }}" class="btn btn-primary">
-                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kegiatan
-                    </a>
+                    @can('create', App\Models\CareerEvent::class)
+                        <a href="{{ route('admin.events.create') }}" class="btn btn-primary">
+                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kegiatan
+                        </a>
+                    @endcan
                 @endif
             </div>
         @else

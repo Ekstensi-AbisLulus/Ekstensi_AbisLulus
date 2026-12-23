@@ -119,7 +119,7 @@ class MaterialUpdateTest extends TestCase
         Storage::disk('public')->assertExists($material->thumbnail_url);
     }
 
-    public function test_other_admin_cannot_update_material_owned_by_another_admin_but_super_admin_can(): void
+    public function test_other_admin_and_super_admin_cannot_update_material_owned_by_another_admin(): void
     {
         $ownerAdmin = User::factory()->admin()->create();
         $otherAdmin = User::factory()->admin()->create();
@@ -143,6 +143,10 @@ class MaterialUpdateTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($superAdmin)
+            ->get(route('admin.materials.edit', $material))
+            ->assertForbidden();
+
+        $this->actingAs($superAdmin)
             ->put(route('admin.materials.update', $material), [
                 'course_id' => $course->id,
                 'duration' => '5:00',
@@ -151,11 +155,11 @@ class MaterialUpdateTest extends TestCase
                 'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
                 'is_published' => '1',
             ])
-            ->assertRedirect(route('admin.materials.index'));
+            ->assertForbidden();
 
         $this->assertDatabaseHas('learning_materials', [
             'id' => $material->id,
-            'title' => 'Diubah Super Admin',
+            'title' => 'Materi Milik Owner',
         ]);
     }
 

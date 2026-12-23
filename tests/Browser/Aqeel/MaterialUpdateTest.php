@@ -153,7 +153,9 @@ class MaterialUpdateTest extends DuskTestCase
                 ->assertInputValue('@description-input', 'Deskripsi belum disimpan.')
                 ->shot('Aqeel/TC.Material.015-step2');
 
-            // Tombol "Kembali ke Daftar" membuka modal yang sama.
+            // Tombol "Kembali ke Daftar" membuka modal yang sama. Tombol ada di atas halaman: gulir ke atas dulu
+            // agar tidak tertutup header panel yang menempel (sticky) setelah halaman tergulir ke tombol Batal.
+            $browser->script('window.scrollTo(0, 0);');
             $this->openCancelModal($browser, '@back-button');
             $browser->shot('Aqeel/TC.Material.015-step1-kembali-ke-daftar')
                 ->click('@cancel-keep')

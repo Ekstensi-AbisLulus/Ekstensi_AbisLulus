@@ -17,12 +17,15 @@ class CoursePolicy
 
     public function view(User $user, Course $course): bool
     {
-        return $this->owns($user, $course);
+        return $user->isSuperAdmin() || $this->owns($user, $course);
     }
 
+    /**
+     * Super Admin hanya dapat melihat (view-only); tambah, ubah, dan hapus khusus Admin pemilik konten.
+     */
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isSuperAdmin();
+        return $user->isAdmin();
     }
 
     public function update(User $user, Course $course): bool
@@ -37,6 +40,6 @@ class CoursePolicy
 
     private function owns(User $user, Course $course): bool
     {
-        return $user->isSuperAdmin() || ($user->isAdmin() && $course->admin_id === $user->id);
+        return $user->isAdmin() && $course->admin_id === $user->id;
     }
 }

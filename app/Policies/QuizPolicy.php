@@ -17,12 +17,15 @@ class QuizPolicy
 
     public function view(User $user, Quiz $quiz): bool
     {
-        return $this->owns($user, $quiz);
+        return $user->isSuperAdmin() || $this->owns($user, $quiz);
     }
 
+    /**
+     * Super Admin hanya dapat melihat (view-only); tambah, ubah, dan hapus khusus Admin pemilik konten.
+     */
     public function create(User $user): bool
     {
-        return $user->isAdmin() || $user->isSuperAdmin();
+        return $user->isAdmin();
     }
 
     public function update(User $user, Quiz $quiz): bool
@@ -37,6 +40,6 @@ class QuizPolicy
 
     private function owns(User $user, Quiz $quiz): bool
     {
-        return $user->isSuperAdmin() || ($user->isAdmin() && $quiz->created_by === $user->id);
+        return $user->isAdmin() && $quiz->created_by === $user->id;
     }
 }

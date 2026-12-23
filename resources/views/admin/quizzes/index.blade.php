@@ -11,9 +11,11 @@
                 Periksa soal dan kunci jawaban agar kuis tetap akurat dan relevan dengan materinya.
             </p>
         </div>
-        <a href="{{ route('admin.quizzes.create') }}" class="btn btn-primary align-self-start align-self-md-center" dusk="quiz-create-button">
-            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kuis
-        </a>
+        @can('create', App\Models\Quiz::class)
+            <a href="{{ route('admin.quizzes.create') }}" class="btn btn-primary align-self-start align-self-md-center" dusk="quiz-create-button">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kuis
+            </a>
+        @endcan
     </div>
 
     <div class="card p-3 p-md-4 mb-4">
@@ -44,9 +46,11 @@
                 @else
                     <h3 class="h6 fw-semibold text-body mb-1">Belum ada kuis</h3>
                     <p class="small mb-3">Buat kuis pertama untuk menguji pemahaman pengguna terhadap materi.</p>
-                    <a href="{{ route('admin.quizzes.create') }}" class="btn btn-primary">
-                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kuis
-                    </a>
+                    @can('create', App\Models\Quiz::class)
+                        <a href="{{ route('admin.quizzes.create') }}" class="btn btn-primary">
+                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Tambah Kuis
+                        </a>
+                    @endcan
                 @endif
             </div>
         @else

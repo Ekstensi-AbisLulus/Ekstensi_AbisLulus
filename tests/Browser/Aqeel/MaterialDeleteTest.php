@@ -125,6 +125,8 @@ class MaterialDeleteTest extends DuskTestCase
      * Case ID  : TC.Material.020
      * Test Case: Admin mencoba menghapus materi milik Admin lain (ditolak), sedangkan Super Admin
      *            menghapus materi milik Admin mana pun (diizinkan).
+     * Catatan  : Sejak Sprint 2 (TC.Rekomendasi.006) detail materi admin berisi rincian rating & nama penilai,
+     *            sehingga Admin lain ditolak 403 saat membuka detail (LearningMaterialPolicy::view).
      */
     public function test_tc_material_020_otorisasi_hapus_admin_lain_vs_super_admin(): void
     {
@@ -142,10 +144,13 @@ class MaterialDeleteTest extends DuskTestCase
                 ->assertMissing("@delete-{$id}")
                 ->shot('Aqeel/TC.Material.020-step1-daftar')
                 ->visit("/admin/materials/{$id}")
-                ->assertSee('Materi Milik Admin A')
+                ->assertSee('403')
+                ->assertDontSee('Materi Milik Admin A')
                 ->assertMissing('@delete-button')
                 ->shot('Aqeel/TC.Material.020-step1-detail');
 
+            // Form palsu dikirim dari halaman daftar: halaman error 403 tidak memuat token CSRF.
+            $browser->visit('/admin/materials');
             $this->submitForgedForm($browser, "/admin/materials/{$id}", 'DELETE');
             $browser->assertPathIs("/admin/materials/{$id}")
                 ->assertSee('403')

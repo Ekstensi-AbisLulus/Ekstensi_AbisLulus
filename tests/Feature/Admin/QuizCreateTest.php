@@ -159,20 +159,19 @@ class QuizCreateTest extends TestCase
         $this->assertSame(1, Quiz::count());
     }
 
-    public function test_super_admin_can_use_any_material(): void
+    public function test_super_admin_cannot_create_quiz(): void
     {
         $superAdmin = User::factory()->superAdmin()->create();
 
         $this->actingAs($superAdmin)
             ->get(route('admin.quizzes.create'))
-            ->assertOk()
-            ->assertSee('Siap Kerja — Menyusun CV');
+            ->assertForbidden();
 
         $this->actingAs($superAdmin)
             ->post(route('admin.quizzes.store'), $this->payload())
-            ->assertSessionHasNoErrors();
+            ->assertForbidden();
 
-        $this->assertSame($superAdmin->id, Quiz::sole()->created_by);
+        $this->assertDatabaseCount('quizzes', 0);
     }
 
     // --- Validasi ---
@@ -360,7 +359,7 @@ class QuizCreateTest extends TestCase
         $this->assertSame(0, Quiz::count());
     }
 
-    public function test_quiz_policy_only_allows_owner_or_super_admin(): void
+    public function test_quiz_policy_only_allows_owner_and_super_admin_view_only(): void
     {
         $quiz = Quiz::factory()->create(['created_by' => $this->admin->id]);
         $otherAdmin = User::factory()->admin()->create();
@@ -368,7 +367,11 @@ class QuizCreateTest extends TestCase
         $this->assertTrue($this->admin->can('update', $quiz));
         $this->assertTrue($this->admin->can('delete', $quiz));
         $this->assertFalse($otherAdmin->can('view', $quiz));
-        $this->assertTrue(User::factory()->superAdmin()->create()->can('update', $quiz));
+        $superAdmin = User::factory()->superAdmin()->create();
+        $this->assertTrue($superAdmin->can('view', $quiz));
+        $this->assertFalse($superAdmin->can('create', Quiz::class));
+        $this->assertFalse($superAdmin->can('update', $quiz));
+        $this->assertFalse($superAdmin->can('delete', $quiz));
         $this->assertFalse(User::factory()->create()->can('create', Quiz::class));
     }
 }
