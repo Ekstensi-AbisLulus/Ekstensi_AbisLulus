@@ -55,8 +55,10 @@ class AdminDashboardTest extends DuskTestCase
      * Case ID  : TC.DashAdmin.001
      * Test Case: Ringkasan Platform di Dashboard Admin (mode ringkas) dibandingkan dengan PlatformStats & Dashboard
      *            Super Admin.
-     * Expected : Total keempat kartu identik dengan Dashboard Super Admin; tanpa rincian aktif/nonaktif, tanpa link
-     *            'Kelola Admin', dan tanpa daftar pengguna terbaru.
+     * Expected : (Diperbarui 23 Des 2026 atas keputusan tim) Ringkasan Platform DIHAPUS dari Dashboard Admin dan hanya
+     *            tampil di Dashboard Super Admin dengan total sesuai PlatformStats. Dashboard Admin tetap tanpa rincian
+     *            aktif/nonaktif, tanpa link 'Kelola Admin', dan tanpa daftar pengguna terbaru.
+     * Catatan  : Berbeda dari Expected Result CSV (kartu ringkas di Dashboard Admin); CSV/PRD PBI-37 perlu diperbarui.
      */
     public function test_tc_dash_admin_001_ringkasan_platform_mode_ringkas(): void
     {
@@ -84,8 +86,9 @@ class AdminDashboardTest extends DuskTestCase
         $this->browse(function (Browser $adminBrowser, Browser $superBrowser) use ($adminA, $super, $expected) {
             $adminBrowser->loginAs($adminA)->visit('/admin/dashboard')
                 ->assertPathIs('/admin/dashboard')
-                ->assertVisible('@platform-stats');
-            $this->assertSame($expected, $this->platformTotals($adminBrowser));
+                ->assertVisible('@own-stat-courses-total')
+                ->assertMissing('@platform-stats')
+                ->assertDontSee('Ringkasan Platform');
 
             foreach (['users', 'admins', 'elearning', 'events'] as $card) {
                 $adminBrowser->assertMissing("@stat-{$card}-details")->assertMissing("@stat-{$card}-link");

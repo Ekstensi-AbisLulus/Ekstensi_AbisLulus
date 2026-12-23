@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\RegistrationStatus;
 use App\Http\Controllers\Controller;
-use App\Support\PlatformStats;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,8 +14,6 @@ class DashboardController extends Controller
     {
         $user = $request->user();
         $user->loadMissing('profile')->loadCount(['courses', 'materials', 'quizzes', 'events']);
-
-        $stats = PlatformStats::summary();
 
         $ownStats = [
             'courses' => (int) $user->courses_count,
@@ -46,7 +43,6 @@ class DashboardController extends Controller
             ->get(['id', 'title', 'start_at', 'platform']);
 
         return view('admin.dashboard', [
-            'stats' => $stats,
             'ownStats' => $ownStats,
             'hasOwnContent' => $hasOwnContent,
             'profileIncomplete' => $profileIncomplete,

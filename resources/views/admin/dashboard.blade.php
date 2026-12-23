@@ -52,17 +52,6 @@
         </div>
     @endif
 
-    <section class="mb-4" aria-labelledby="platform-summary-heading">
-        <div class="mb-3">
-            <h2 class="h5 fw-bold mb-1" id="platform-summary-heading">Ringkasan Platform</h2>
-            <p class="panel-muted small mb-0">
-                Gambaran umum jumlah akun dan konten yang tersedia di platform AbisLulus.
-            </p>
-        </div>
-
-        @include('partials.dashboard-stats', ['stats' => $stats, 'detailed' => false])
-    </section>
-
     @php
         $ownCards = [
             [
